@@ -559,6 +559,44 @@ header {
   color: rgba(255, 255, 255, 0.3);
 }
 
+/* 星座グループの見出し（グリッドの横幅いっぱい） */
+.const-group-title {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+  padding: 8px 2px 0;
+  border-bottom: 1px solid var(--panel-border);
+  padding-bottom: 6px;
+}
+
+.const-group-title:first-child {
+  padding-top: 0;
+}
+
+/* 姿を現していない隠し星座 */
+.constellation-card.const-hidden {
+  cursor: default;
+  border-style: dashed;
+  border-color: rgba(244, 114, 182, 0.35);
+  background: rgba(244, 114, 182, 0.03);
+}
+
+.constellation-card.const-hidden:hover {
+  transform: none;
+  background: rgba(244, 114, 182, 0.03);
+}
+
+.constellation-card.const-hidden .const-bonus {
+  color: #f9a8d4;
+}
+
+.constellation-card.const-hidden:hover .const-btn {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: var(--panel-border);
+}
+
 /* 宇宙の神秘（転生）レイアウト */
 .prestige-container {
   display: flex;
