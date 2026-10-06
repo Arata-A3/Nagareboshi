@@ -1,0 +1,740 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Outfit:wght@300;400;600;800&display=swap');
+
+/* デザインシステム・カスタム変数 */
+:root {
+  --bg-color: #030310;
+  --bg-gradient: linear-gradient(135deg, #0b0b26 0%, #030310 100%);
+  --panel-bg: rgba(10, 10, 30, 0.6);
+  --panel-border: rgba(255, 255, 255, 0.08);
+  --text-primary: #f0f4f8;
+  --text-secondary: #a0aec0;
+  --color-stardust: #ffd700;
+  --color-shard: #00ffff;
+  --accent-color: #7f5af0;
+  --accent-glow: rgba(127, 90, 240, 0.5);
+  
+  /* レアリティカラー */
+  --rarity-common: #ffffff;
+  --rarity-rare: #3b82f6;
+  --rarity-epic: #eab308;
+  --rarity-legendary: #ec4899;
+  
+  --font-main: 'Outfit', 'Noto Sans JP', sans-serif;
+  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 全体初期化 */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  font-family: var(--font-main);
+  background: var(--bg-color);
+  background-image: var(--bg-gradient);
+  color: var(--text-primary);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  position: relative;
+}
+
+/* 背景Canvas */
+#space-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+/* ゲーム全体のラッパー */
+#game-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none; /* 背景のCanvasをクリック可能にするため */
+}
+
+/* クリック可能なUI要素には pointer-events: auto を付与 */
+.interactive {
+  pointer-events: auto !important;
+}
+
+/* ヘッダー・リソース表示 */
+header {
+  padding: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 10;
+  background: linear-gradient(to bottom, rgba(3, 3, 16, 0.8), rgba(3, 3, 16, 0));
+  pointer-events: none;
+}
+
+.resource-display {
+  display: flex;
+  gap: 24px;
+}
+
+.resource-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 10px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.resource-icon {
+  font-size: 1.5rem;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+
+.stardust-icon { color: var(--color-stardust); }
+.shard-icon { color: var(--color-shard); }
+
+.resource-value-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.resource-value {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.resource-sub {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+/* 観測モード切り替えボタン */
+#view-mode-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--panel-border);
+  color: var(--text-primary);
+  padding: 10px 20px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-family: var(--font-main);
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: var(--transition-smooth);
+  backdrop-filter: blur(8px);
+}
+
+#view-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+#view-mode-btn:active {
+  transform: translateY(0);
+}
+
+/* メインUIパネル（コントロールパネル） */
+#control-panel {
+  position: absolute;
+  bottom: 30px;
+  right: 30px;
+  width: 480px;
+  height: 520px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 24px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.5s ease;
+  overflow: hidden;
+}
+
+#control-panel.hidden {
+  transform: translateY(120%) scale(0.95);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ミニ復活ボタン（UI非表示のとき用） */
+#restore-ui-btn {
+  position: absolute;
+  bottom: 30px;
+  right: 30px;
+  background: var(--panel-bg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 14px 24px;
+  border-radius: 50px;
+  color: var(--text-primary);
+  font-family: var(--font-main);
+  cursor: pointer;
+  z-index: 9;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4);
+  transition: var(--transition-smooth);
+  transform: translateY(150px);
+  opacity: 0;
+}
+
+#restore-ui-btn.show {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+#restore-ui-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 5px 25px rgba(127, 90, 240, 0.4);
+}
+
+/* パネルヘッダー・タブ */
+.panel-tabs {
+  display: flex;
+  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.tab-btn {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  padding: 15px 0;
+  font-family: var(--font-main);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  position: relative;
+}
+
+.tab-btn::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 15%;
+  width: 70%;
+  height: 3px;
+  background: var(--accent-color);
+  border-radius: 3px 3px 0 0;
+  transform: scaleX(0);
+  transition: var(--transition-smooth);
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  color: var(--text-primary);
+}
+
+.tab-btn.active::after {
+  transform: scaleX(1);
+}
+
+/* パネルコンテンツ */
+.panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+.panel-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.panel-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+
+.tab-pane {
+  display: none;
+}
+
+.tab-pane.active {
+  display: block;
+  animation: fadeIn 0.4s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* アイテムリスト（アップグレードボタン） */
+.upgrade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.upgrade-card {
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  padding: 12px 16px;
+  transition: var(--transition-smooth);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.upgrade-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: var(--accent-color);
+  opacity: 0;
+  transition: var(--transition-smooth);
+}
+
+.upgrade-card:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateX(4px);
+}
+
+.upgrade-card:hover::before {
+  opacity: 1;
+}
+
+.upgrade-card.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.upgrade-card.disabled:hover {
+  transform: none;
+  background: rgba(255, 255, 255, 0.02);
+  border-color: var(--panel-border);
+}
+
+.upgrade-card.disabled::before {
+  opacity: 0;
+}
+
+/* 最大レベル到達 */
+.upgrade-card.maxed {
+  cursor: default;
+  border-color: rgba(255, 215, 0, 0.25);
+}
+
+.upgrade-card.maxed:hover {
+  transform: none;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.upgrade-card.maxed::before {
+  opacity: 0;
+}
+
+.upgrade-cost-btn.maxed .cost-label,
+.upgrade-cost-btn.maxed .cost-coin {
+  display: none;
+}
+
+.upgrade-cost-btn.maxed .cost-val {
+  color: #ffd700;
+}
+
+.upgrade-icon {
+  width: 44px;
+  height: 44px;
+  background: rgba(127, 90, 240, 0.1);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  margin-right: 14px;
+  color: var(--accent-color);
+  border: 1px solid rgba(127, 90, 240, 0.2);
+  flex-shrink: 0;
+}
+
+.upgrade-details {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.upgrade-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.upgrade-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.upgrade-level {
+  font-size: 0.75rem;
+  color: var(--accent-color);
+  font-weight: 600;
+  background: rgba(127, 90, 240, 0.15);
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+.upgrade-desc {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.upgrade-effect {
+  font-size: 0.75rem;
+  color: #22c55e;
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+.upgrade-cost-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 90px;
+  flex-shrink: 0;
+}
+
+.cost-label {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.cost-value-container {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cost-val {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.cost-val.cant-afford {
+  color: #ef4444;
+}
+
+.cost-coin {
+  font-size: 0.85rem;
+}
+
+/* 星座タブの特別レイアウト */
+.constellation-intro {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: 20px;
+  line-height: 1.4;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+}
+
+.constellation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.constellation-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: var(--transition-smooth);
+  cursor: pointer;
+  position: relative;
+}
+
+.constellation-card:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-4px);
+}
+
+.constellation-card.active-const {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 15px rgba(127, 90, 240, 0.2);
+  background: rgba(127, 90, 240, 0.05);
+}
+
+.constellation-card.active-const .const-star-icon {
+  color: var(--color-stardust);
+  filter: drop-shadow(0 0 8px var(--color-stardust));
+}
+
+.const-star-icon {
+  font-size: 2.2rem;
+  color: rgba(255, 255, 255, 0.15);
+  margin-bottom: 10px;
+  transition: var(--transition-smooth);
+}
+
+.const-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.const-bonus {
+  font-size: 0.75rem;
+  color: #22c55e;
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+.const-btn {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--panel-border);
+  color: var(--text-primary);
+  padding: 8px 0;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+
+.constellation-card:hover .const-btn {
+  background: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+.constellation-card.active-const .const-btn {
+  background: #22c55e;
+  border-color: #22c55e;
+  color: white;
+  cursor: default;
+}
+
+.constellation-card.cant-afford .const-btn {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: var(--panel-border);
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* 宇宙の神秘（転生）レイアウト */
+.prestige-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+  height: 100%;
+}
+
+.prestige-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.prestige-status {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 16px;
+  padding: 16px;
+  width: 100%;
+  border: 1px solid var(--panel-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prestige-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.prestige-btn {
+  width: 100%;
+  background: linear-gradient(135deg, #7f5af0 0%, #6246ea 100%);
+  border: none;
+  color: white;
+  padding: 14px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(127, 90, 240, 0.4);
+  transition: var(--transition-smooth);
+}
+
+.prestige-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(127, 90, 240, 0.6);
+}
+
+.prestige-btn:active {
+  transform: translateY(0);
+}
+
+.prestige-btn:disabled {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* 設定・その他の機能 */
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.settings-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 24px;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 255, 255, 0.1);
+  transition: .4s;
+  border-radius: 24px;
+  border: 1px solid var(--panel-border);
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .4s;
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background-color: var(--accent-color);
+}
+
+input:checked + .slider:before {
+  transform: translateX(24px);
+}
+
+/* ヘルプ・ショートカット */
+.help-section {
+  margin-top: 15px;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* トースト通知 */
+.toast {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-50px);
+  background: rgba(10, 10, 30, 0.85);
+  border: 1px solid var(--color-shard);
+  color: var(--text-primary);
+  padding: 12px 24px;
+  border-radius: 30px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 255, 255, 0.2);
+}
+
+.toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+  #control-panel {
+    width: calc(100vw - 40px);
+    right: 20px;
+    bottom: 20px;
+    height: 480px;
+  }
+  
+  #restore-ui-btn {
+    right: 20px;
+    bottom: 20px;
+  }
+  
+  .constellation-grid {
+    grid-template-columns: 1fr;
+  }
+}
