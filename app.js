@@ -35,7 +35,22 @@ const INITIAL_STATE = {
     ursamajor: false,
     orion: false,
     cassiopeia: false,
-    cygnus: false
+    cygnus: false,
+    // 黄道十二星座
+    aries: false,
+    taurus: false,
+    gemini: false,
+    cancer: false,
+    leo: false,
+    virgo: false,
+    libra: false,
+    scorpius: false,
+    sagittarius: false,
+    capricornus: false,
+    aquarius: false,
+    pisces: false,
+    // 隠された星座
+    ophiuchus: false
   }
 };
 
@@ -142,14 +157,40 @@ const EQUIP_INFO = {
   }
 };
 
+// 星座の形を中心座標と相対オフセット（-1〜1）から配置する
+// 既存の4星座と重ならない夜空の空き区画に置くためのヘルパー
+function placeStars(cx, cy, offsets, sx = 0.045, sy = 0.055) {
+  return offsets.map(([dx, dy]) => ({ x: cx + dx * sx, y: cy + dy * sy }));
+}
+
+// 星座の効果の種類
+//   sps: 自動収集 / click: クリック効率 / spawn: 流れ星の発生確率
+//   rare: レア流れ星の出現率 / all: 自動収集とクリック効率の両方
+// 効果は「1 + value」倍で掛け合わされる
+const CONSTELLATION_EFFECT_LABELS = {
+  sps: "自動収集",
+  click: "クリック効率",
+  spawn: "発生確率",
+  rare: "レア率",
+  all: "全生産"
+};
+
+// 星座のグループ（星座タブでの見出し）
+const CONSTELLATION_GROUPS = {
+  north: "北天の星座",
+  zodiac: "黄道十二星座",
+  hidden: "隠された星座"
+};
+
 // 星座のパラメータとビジュアル配置（キャンバスに対する相対座標 x: 0~1, y: 0~1）
 const CONSTELLATIONS_INFO = {
+  // --- 北天の星座 ---
   ursamajor: {
     name: "おおぐま座 (北斗七星)",
-    desc: "自動収集(SPS)効率が 15% 上昇します。",
+    group: "north",
     cost: 5000,
     currency: "stardust",
-    bonus: "SPS +15%",
+    effect: { type: "sps", value: 0.15 },
     icon: "🐻",
     stars: [
       { x: 0.15, y: 0.15 },
@@ -166,10 +207,10 @@ const CONSTELLATIONS_INFO = {
   },
   orion: {
     name: "オリオン座",
-    desc: "クリック時の星屑獲得量が 20% 上昇します。",
+    group: "north",
     cost: 20000,
     currency: "stardust",
-    bonus: "クリック効率 +20%",
+    effect: { type: "click", value: 0.20 },
     icon: "🏹",
     stars: [
       { x: 0.75, y: 0.20 }, // ベテルギウス (左上)
@@ -186,10 +227,10 @@ const CONSTELLATIONS_INFO = {
   },
   cassiopeia: {
     name: "カシオペヤ座",
-    desc: "流れ星の発生確率が 10% 上昇します。",
+    group: "north",
     cost: 100000,
     currency: "stardust",
-    bonus: "発生確率 +10%",
+    effect: { type: "spawn", value: 0.10 },
     icon: "👑",
     stars: [
       { x: 0.20, y: 0.50 },
@@ -204,10 +245,10 @@ const CONSTELLATIONS_INFO = {
   },
   cygnus: {
     name: "はくちょう座",
-    desc: "レア流れ星の出現率が 15% 上昇します。",
+    group: "north",
     cost: 5, // 破片が通貨
     currency: "shard",
-    bonus: "レア率 +15%",
+    effect: { type: "rare", value: 0.15 },
     icon: "🦢",
     stars: [
       { x: 0.60, y: 0.75 }, // デネブ (尾)
@@ -221,8 +262,169 @@ const CONSTELLATIONS_INFO = {
     lines: [
       [0, 1], [1, 2], [1, 4], [4, 3], [1, 5], [5, 6]
     ]
+  },
+
+  // --- 黄道十二星座 ---
+  aries: {
+    name: "おひつじ座",
+    group: "zodiac",
+    cost: 250000,
+    currency: "stardust",
+    effect: { type: "click", value: 0.15 },
+    icon: "♈",
+    stars: placeStars(0.45, 0.18, [[-1, 0.4], [0, 0], [0.6, -0.1], [1, 0.3]]),
+    lines: [[0, 1], [1, 2], [2, 3]]
+  },
+  taurus: {
+    name: "おうし座",
+    group: "zodiac",
+    cost: 500000,
+    currency: "stardust",
+    effect: { type: "sps", value: 0.15 },
+    icon: "♉",
+    stars: placeStars(0.60, 0.20, [[0, 0.5], [-0.35, 0], [-1, -0.8], [0.35, 0], [1, -0.6]]),
+    lines: [[0, 1], [1, 2], [0, 3], [3, 4]]
+  },
+  gemini: {
+    name: "ふたご座",
+    group: "zodiac",
+    cost: 10,
+    currency: "shard",
+    effect: { type: "rare", value: 0.10 },
+    icon: "♊",
+    stars: placeStars(0.92, 0.22, [[-0.4, -1], [0.3, -0.9], [-0.5, 0], [0.4, 0.05], [-0.6, 0.9], [0.5, 1]], 0.035),
+    lines: [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5]]
+  },
+  cancer: {
+    name: "かに座",
+    group: "zodiac",
+    cost: 1000000,
+    currency: "stardust",
+    effect: { type: "spawn", value: 0.10 },
+    icon: "♋",
+    stars: placeStars(0.92, 0.40, [[0, 0], [-0.7, -0.8], [0.7, -0.6], [0, 0.9]], 0.035),
+    lines: [[0, 1], [0, 2], [0, 3]]
+  },
+  leo: {
+    name: "しし座",
+    group: "zodiac",
+    cost: 2500000,
+    currency: "stardust",
+    effect: { type: "all", value: 0.10 },
+    icon: "♌",
+    stars: placeStars(0.50, 0.38, [[-0.6, 0.6], [-0.6, 0], [-0.4, -0.6], [-0.8, -0.9], [0.5, -0.1], [1, 0.5], [0.4, 0.6]]),
+    lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 6], [6, 0]]
+  },
+  virgo: {
+    name: "おとめ座",
+    group: "zodiac",
+    cost: 20,
+    currency: "shard",
+    effect: { type: "sps", value: 0.25 },
+    icon: "♍",
+    stars: placeStars(0.64, 0.50, [[0.2, 1], [0, 0.2], [-0.6, -0.2], [-1, -0.7], [0.6, -0.1], [1, -0.6], [0.3, -0.8]]),
+    lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [4, 6]]
+  },
+  libra: {
+    name: "てんびん座",
+    group: "zodiac",
+    cost: 5000000,
+    currency: "stardust",
+    effect: { type: "click", value: 0.30 },
+    icon: "♎",
+    stars: placeStars(0.82, 0.58, [[0, -0.9], [-0.7, -0.2], [0.7, -0.1], [-0.5, 0.8], [0.6, 0.7]]),
+    lines: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4]]
+  },
+  scorpius: {
+    name: "さそり座",
+    group: "zodiac",
+    cost: 10000000,
+    currency: "stardust",
+    effect: { type: "rare", value: 0.20 },
+    icon: "♏",
+    stars: placeStars(0.88, 0.78, [[-1, -0.9], [-0.8, -0.5], [-0.6, -0.1], [-0.3, 0.3], [0, 0.6], [0.4, 0.9], [0.8, 0.8], [1, 0.4], [0.8, 0.1], [-1, -0.3]]),
+    lines: [[0, 1], [9, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]]
+  },
+  sagittarius: {
+    name: "いて座",
+    group: "zodiac",
+    cost: 40,
+    currency: "shard",
+    effect: { type: "spawn", value: 0.15 },
+    icon: "♐",
+    stars: placeStars(0.47, 0.62, [[-1, 0.1], [-0.4, -0.3], [-0.4, 0.6], [0.1, -0.9], [0.5, -0.3], [0.5, 0.6], [1, 0.1]]),
+    lines: [[0, 1], [0, 2], [1, 2], [1, 3], [3, 4], [1, 4], [2, 5], [4, 5], [4, 6], [5, 6]]
+  },
+  capricornus: {
+    name: "やぎ座",
+    group: "zodiac",
+    cost: 25000000,
+    currency: "stardust",
+    effect: { type: "sps", value: 0.30 },
+    icon: "♑",
+    stars: placeStars(0.36, 0.76, [[-1, -0.6], [-0.5, 0.4], [0.2, 0.9], [1, -0.2], [0.4, -0.4]]),
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]]
+  },
+  aquarius: {
+    name: "みずがめ座",
+    group: "zodiac",
+    cost: 50000000,
+    currency: "stardust",
+    effect: { type: "click", value: 0.40 },
+    icon: "♒",
+    stars: placeStars(0.20, 0.66, [[-1, -0.7], [-0.3, -0.4], [0.3, -0.6], [0.8, -0.2], [0.1, 0.2], [-0.2, 0.8], [0.5, 0.9]]),
+    lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [4, 6]]
+  },
+  pisces: {
+    name: "うお座",
+    group: "zodiac",
+    cost: 80,
+    currency: "shard",
+    effect: { type: "all", value: 0.15 },
+    icon: "♓",
+    stars: placeStars(0.08, 0.45, [[-0.2, 1], [-0.5, 0.2], [-0.8, -0.6], [-0.6, -1], [0.3, 0.6], [0.8, 0.3], [1, -0.1]], 0.035),
+    lines: [[0, 1], [1, 2], [2, 3], [0, 4], [4, 5], [5, 6]]
+  },
+
+  // --- 隠された星座（黄道十二星座をすべて復元すると出現） ---
+  ophiuchus: {
+    name: "へびつかい座",
+    group: "hidden",
+    hidden: true,
+    cost: 150,
+    currency: "shard",
+    effect: { type: "all", value: 0.50 },
+    icon: "⛎",
+    color: "#f472b6", // 隠し星座は特別な色で描く
+    stars: placeStars(0.10, 0.86, [[0, -1], [-0.7, -0.4], [0.7, -0.4], [-0.8, 0.5], [0.8, 0.6], [0, 1]]),
+    lines: [[0, 1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 5]]
   }
 };
+
+// 星座の効果の表示テキスト（例: "自動収集 +15%"）
+function getConstellationBonusText(info) {
+  return `${CONSTELLATION_EFFECT_LABELS[info.effect.type]} +${Math.round(info.effect.value * 100)}%`;
+}
+
+// 隠し星座が姿を現しているか（黄道十二星座をすべて復元済み）
+function isConstellationRevealed(id) {
+  if (!CONSTELLATIONS_INFO[id].hidden) return true;
+  return Object.keys(CONSTELLATIONS_INFO)
+    .filter(key => CONSTELLATIONS_INFO[key].group === "zodiac")
+    .every(key => state.constellations[key]);
+}
+
+// 復元済み星座の効果を掛け合わせた倍率（type: sps / click / spawn / rare）
+function getConstellationMultiplier(type) {
+  let mult = 1.0;
+  Object.keys(CONSTELLATIONS_INFO).forEach(id => {
+    if (!state.constellations[id]) return;
+    const effect = CONSTELLATIONS_INFO[id].effect;
+    const applies = effect.type === type || (effect.type === "all" && (type === "sps" || type === "click"));
+    if (applies) mult *= 1 + effect.value;
+  });
+  return mult;
+}
 
 // --- 3. 効果音マネージャー (Web Audio API: 完全無料、オフライン動作) ---
 class SoundManager {
@@ -437,10 +639,8 @@ class ShootingStar {
     
     // レア度の判定
     let luckyBonus = 1 + (state.tech.lucky * 0.2); // 幸運の兆しボーナス
-    // はくちょう座のボーナス: レア率+15%
-    if (state.constellations.cygnus) {
-      luckyBonus *= 1.15;
-    }
+    // 星座のボーナス（はくちょう座・ふたご座など）: レア率アップ
+    luckyBonus *= getConstellationMultiplier("rare");
     // 流星群の開催中はレア率アップ
     if (isMeteorShowerActive()) {
       luckyBonus *= METEOR_SHOWER.rareMult;
@@ -569,32 +769,17 @@ function getGlobalMultiplier() {
 
 // 自動収集効率(SPS)の倍率
 function getSPSMultiplier() {
-  let mult = getGlobalMultiplier();
-  // おおぐま座のボーナス: 自動収集+15%
-  if (state.constellations.ursamajor) {
-    mult *= 1.15;
-  }
-  return mult;
+  return getGlobalMultiplier() * getConstellationMultiplier("sps");
 }
 
 // クリック効率の倍率
 function getClickMultiplier() {
-  let mult = getGlobalMultiplier();
-  // オリオン座のボーナス: クリック効率+20%
-  if (state.constellations.orion) {
-    mult *= 1.20;
-  }
-  return mult;
+  return getGlobalMultiplier() * getConstellationMultiplier("click");
 }
 
 // 流れ星発生率の倍率
 function getSpawnRateMultiplier() {
-  let mult = 1.0;
-  // カシオペヤ座のボーナス: 発生率+10%
-  if (state.constellations.cassiopeia) {
-    mult *= 1.10;
-  }
-  return mult;
+  return getConstellationMultiplier("spawn");
 }
 
 // 星屑クリック獲得量計算
@@ -953,7 +1138,8 @@ function buyEquip(id) {
 function restoreConstellation(id) {
   const info = CONSTELLATIONS_INFO[id];
   if (state.constellations[id]) return; // 既に復元済み
-  
+  if (!isConstellationRevealed(id)) return; // まだ姿を現していない隠し星座
+
   if (info.currency === "stardust") {
     if (state.stardust >= info.cost) {
       state.stardust -= info.cost;
@@ -973,14 +1159,23 @@ function restoreConstellation(id) {
 function triggerConstellationRestore(id) {
   const info = CONSTELLATIONS_INFO[id];
   sound.playConstellation();
-  showToast(`星座「${info.name}」が夜空に復元されました！`);
-  
+
+  // 黄道十二星座の最後の1つを復元した瞬間、隠し星座が姿を現す
+  const hiddenRevealed = info.group === "zodiac" &&
+    Object.keys(CONSTELLATIONS_INFO).some(key => CONSTELLATIONS_INFO[key].hidden && isConstellationRevealed(key) && !state.constellations[key]);
+  if (hiddenRevealed) {
+    showToast(`十二星座がそろった…！ 夜空に隠された星座が姿を現しました。`);
+  } else {
+    showToast(`星座「${info.name}」が夜空に復元されました！`);
+  }
+
   // その星座の各星の位置に華やかなエフェクトを発生させる
+  const color = info.color || "#ffd700";
   info.stars.forEach(star => {
     const px = star.x * canvas.width;
     const py = star.y * canvas.height;
     for (let i = 0; i < 15; i++) {
-      particles.push(new Particle(px, py, "#ffd700"));
+      particles.push(new Particle(px, py, color));
     }
   });
   
@@ -1271,26 +1466,60 @@ function renderEquipList() {
 function renderConstellationList() {
   const container = document.getElementById("constellation-list");
 
+  let lastGroup = null;
+
   Object.keys(CONSTELLATIONS_INFO).forEach(id => {
     const info = CONSTELLATIONS_INFO[id];
 
     if (!constCards[id]) {
+      // グループが変わる位置に見出しを入れる
+      if (info.group !== lastGroup) {
+        const heading = document.createElement("div");
+        heading.className = "const-group-title";
+        heading.textContent = CONSTELLATION_GROUPS[info.group];
+        container.appendChild(heading);
+      }
+
       const card = document.createElement("div");
       card.className = "constellation-card";
-      // 復元済みの場合は restoreConstellation 側で弾かれる
+      // 復元済み・未出現の場合は restoreConstellation 側で弾かれる
       card.addEventListener("click", () => restoreConstellation(id));
 
       card.innerHTML = `
-        <div class="const-star-icon">${info.icon}</div>
-        <div class="const-name">${info.name}</div>
-        <div class="const-bonus">${info.bonus}</div>
+        <div class="const-star-icon"></div>
+        <div class="const-name"></div>
+        <div class="const-bonus"></div>
         <button class="const-btn interactive"></button>
       `;
       container.appendChild(card);
-      constCards[id] = { card, btn: card.querySelector(".const-btn") };
+      constCards[id] = {
+        card,
+        icon: card.querySelector(".const-star-icon"),
+        name: card.querySelector(".const-name"),
+        bonus: card.querySelector(".const-bonus"),
+        btn: card.querySelector(".const-btn")
+      };
     }
+    lastGroup = info.group;
 
-    const { card, btn } = constCards[id];
+    const { card, icon, name, bonus, btn } = constCards[id];
+
+    // 姿を現していない隠し星座は正体を伏せる
+    const revealed = isConstellationRevealed(id);
+    card.classList.toggle("const-hidden", !revealed);
+    if (!revealed) {
+      setText(icon, "❔");
+      setText(name, "？？？");
+      setText(bonus, "十二星座がそろうとき、姿を現す");
+      setHTML(btn, "未発見");
+      card.classList.remove("active-const");
+      card.classList.add("cant-afford");
+      return;
+    }
+    setText(icon, info.icon);
+    setText(name, info.name);
+    setText(bonus, getConstellationBonusText(info));
+
     const isUnlocked = state.constellations[id];
 
     let canAfford = false;
@@ -1456,10 +1685,11 @@ function gameLoop(timestamp) {
       ctx.stroke();
     });
     
-    // 星座の主星を描画
+    // 星座の主星を描画（隠し星座などは専用の色）
+    const starColor = info.color || "#ffd700";
     info.stars.forEach(star => {
-      ctx.fillStyle = "#ffd700";
-      ctx.shadowColor = "#ffd700";
+      ctx.fillStyle = starColor;
+      ctx.shadowColor = starColor;
       ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.arc(star.x * canvas.width, star.y * canvas.height, 4, 0, Math.PI * 2);
