@@ -8,8 +8,8 @@ const INITIAL_STATE = {
   stardust: 0,
   totalStardust: 0,
   shards: 0,
+  totalShardsEarned: 0, // これまでに獲得した破片の累計（生産ボーナスの計算用。使っても減らない）
   soundEnabled: true,
-  lastTick: 0, // 最後にゲームが動いていた時刻（放置収益の計算用）
   
   // 技術強化のレベル
   tech: {
@@ -546,8 +546,8 @@ class ShootingStar {
 function getGlobalMultiplier() {
   let mult = 1.0;
   
-  // 1. 流星の破片による強化 (+10% / 1破片)
-  mult += state.shards * 0.1;
+  // 1. 流星の破片による強化 (+10% / 累計獲得1破片。使っても減らない)
+  mult += state.totalShardsEarned * 0.1;
   
   return mult;
 }
@@ -648,6 +648,7 @@ function harvestStar(star, x, y) {
   state.stardust += finalStardust;
   state.totalStardust += finalStardust;
   state.shards += shardGain;
+  state.totalShardsEarned += shardGain;
   
   // 3. パーティクル生成
   const pCount = star.rarity === "legendary" ? 40 : (star.rarity === "epic" ? 25 : 12);
@@ -860,6 +861,7 @@ function performPrestige() {
     
     // 破片の追加
     state.shards += gain;
+    state.totalShardsEarned += gain;
     
     // リセット処理（stardust、tech、equipを初期化。星座とshards、音声は維持）
     state.stardust = 0;
@@ -887,7 +889,7 @@ function performPrestige() {
 
 // トースト通知を表示
 let toastTimer = null;
-function showToast(text, duration = 3000) {
+function showToast(text) {
   const toast = document.getElementById("toast");
   toast.innerText = text;
   toast.classList.add("show");
@@ -895,7 +897,7 @@ function showToast(text, duration = 3000) {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toast.classList.remove("show");
-  }, duration);
+  }, 3000);
 }
 
 // タブの切り替え処理
@@ -1099,8 +1101,8 @@ function updateUI() {
   document.getElementById("stardust-per-sec").innerText = `毎秒 +${formatNumber(getSPS())}`;
   document.getElementById("shard-val").innerText = formatNumber(state.shards);
   
-  // 破片ボーナス表示 (+10% / 1破片)
-  const shardBonusPct = state.shards * 10;
+  // 破片ボーナス表示 (+10% / 累計獲得1破片)
+  const shardBonusPct = state.totalShardsEarned * 10;
   document.getElementById("shard-bonus").innerText = `ボーナス +${shardBonusPct}%`;
   
   // プレステージ関連の数値更新
@@ -1136,24 +1138,10 @@ const UI_UPDATE_INTERVAL = 100; // ミリ秒
 let uiDirty = false;
 let uiTimer = 0;
 
-// 放置収益の設定
-const MAX_FRAME_DELTA = 1000;            // これ以上フレームが飛んだら放置扱い（ミリ秒）
-const OFFLINE_EFFICIENCY = 1.0;          // 放置中の自動収集効率（1.0 = 100%）
-const OFFLINE_MAX_SECONDS = 8 * 60 * 60; // 放置収益の上限時間（8時間）
-const OFFLINE_NOTIFY_SECONDS = 60;       // この秒数以上の放置で通知を出す
-
 function gameLoop(timestamp) {
   if (!lastTime) lastTime = timestamp;
-  let deltaTime = timestamp - lastTime;
+  const deltaTime = timestamp - lastTime;
   lastTime = timestamp;
-
-  // タブが裏に回っていた等でフレームが大きく飛んだ場合は、
-  // 経過時間を放置収益としてまとめて計算し、このフレームの進行は0扱いにする
-  if (deltaTime > MAX_FRAME_DELTA) {
-    grantOfflineEarnings();
-    deltaTime = 0;
-  }
-  state.lastTick = Date.now();
 
   // --- A. 更新処理 (Update) ---
 
@@ -1292,7 +1280,20 @@ function loadGame() {
       state.tech = Object.assign({}, INITIAL_STATE.tech, parsed.tech);
       state.equip = Object.assign({}, INITIAL_STATE.equip, parsed.equip);
       state.constellations = Object.assign({}, INITIAL_STATE.constellations, parsed.constellations);
-      
+
+      // 累計獲得破片数が無い旧セーブ：所持数＋星座に使った分から復元
+      if (parsed.totalShardsEarned === undefined) {
+        let spent = 0;
+        Object.keys(CONSTELLATIONS_INFO).forEach(id => {
+          const info = CONSTELLATIONS_INFO[id];
+          if (info.currency === "shard" && state.constellations[id]) spent += info.cost;
+        });
+        state.totalShardsEarned = state.shards + spent;
+      }
+
+      // 廃止した放置収益機能のデータを削除
+      delete state.lastTick;
+
       showToast("天体データをロードしました。");
     } catch (e) {
       console.error("セーブデータの読み込みに失敗しました", e);
@@ -1301,43 +1302,10 @@ function loadGame() {
   }
 }
 
-// 経過時間を「時間・分」の表記に変換
-function formatDuration(sec) {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  if (h > 0) return `${h}時間${m}分`;
-  if (m > 0) return `${m}分`;
-  return `${Math.floor(sec)}秒`;
-}
-
-// 放置収益：最後に動いていた時刻 (state.lastTick) からの経過時間ぶん、自動収集を加算
-function grantOfflineEarnings() {
-  if (!state.lastTick) return;
-
-  const now = Date.now();
-  const elapsedSec = Math.min(OFFLINE_MAX_SECONDS, (now - state.lastTick) / 1000);
-  state.lastTick = now;
-  if (elapsedSec <= 0) return;
-
-  const gain = Math.floor(getSPS() * elapsedSec * OFFLINE_EFFICIENCY);
-  if (gain <= 0) return;
-
-  state.stardust += gain;
-  state.totalStardust += gain;
-
-  // 短い中断（数十秒程度）は通知せず静かに加算
-  if (elapsedSec >= OFFLINE_NOTIFY_SECONDS) {
-    showToast(`🌙 留守の間（${formatDuration(elapsedSec)}）に星屑を ${formatNumber(gain)} ✦ 集めました`, 6000);
-  }
-
-  updateUI();
-  saveGame();
-}
-
 // 定期オートセーブ (10秒ごと)
 setInterval(saveGame, 10000);
 
-// タブを閉じる・裏に回すときにもセーブ（放置時間を正確に記録するため）
+// タブを閉じる・裏に回すときにもセーブ（直近の進行を失わないため）
 window.addEventListener("pagehide", saveGame);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveGame();
@@ -1345,6 +1313,5 @@ document.addEventListener("visibilitychange", () => {
 
 // --- 12. ゲームの起動 ---
 loadGame();
-grantOfflineEarnings();
 updateUI();
 requestAnimationFrame(gameLoop);
