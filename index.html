@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星屑の観測者 - Nagareboshi Idle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 背景天体キャンバス -->
+  <canvas id="space-canvas"></canvas>
+
+  <!-- ゲームのUIレイヤー -->
+  <div id="game-container">
+    <!-- ヘッダー：リソース表示 -->
+    <header>
+      <div class="resource-display">
+        <!-- 星屑 -->
+        <div class="resource-group interactive">
+          <div class="resource-icon stardust-icon">✦</div>
+          <div class="resource-value-container">
+            <span class="resource-value" id="stardust-val">0</span>
+            <span class="resource-sub" id="stardust-per-sec">毎秒 +0</span>
+          </div>
+        </div>
+        <!-- 流星の破片 -->
+        <div class="resource-group interactive">
+          <div class="resource-icon shard-icon">✦</div>
+          <div class="resource-value-container">
+            <span class="resource-value" id="shard-val">0</span>
+            <span class="resource-sub" id="shard-bonus">ボーナス +0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- UI表示/非表示の切り替え -->
+      <button id="view-mode-btn" class="interactive">
+        <span>👁️</span> 観測モードにする
+      </button>
+    </header>
+
+    <!-- メイン操作パネル -->
+    <div id="control-panel" class="interactive">
+      <!-- タブ切り替え -->
+      <div class="panel-tabs">
+        <button class="tab-btn active" data-tab="tech-tab">技術強化</button>
+        <button class="tab-btn" data-tab="equip-tab">観測設備</button>
+        <button class="tab-btn" data-tab="const-tab">星座復元</button>
+        <button class="tab-btn" data-tab="cosmos-tab">宇宙の神秘</button>
+      </div>
+
+      <!-- パネルコンテンツ -->
+      <div class="panel-content">
+        <!-- タブ1: 技術強化 (クリック・発生率など) -->
+        <div class="tab-pane active" id="tech-tab">
+          <div class="upgrade-list" id="tech-list">
+            <!-- 動的にJavaScriptで生成します -->
+          </div>
+        </div>
+
+        <!-- タブ2: 観測設備 (自動収集) -->
+        <div class="tab-pane" id="equip-tab">
+          <div class="upgrade-list" id="equip-list">
+            <!-- 動的にJavaScriptで生成します -->
+          </div>
+        </div>
+
+        <!-- タブ3: 星座復元 (パッシブ効果) -->
+        <div class="tab-pane" id="const-tab">
+          <div class="constellation-intro">
+            星屑や破片を使って星座を復元しましょう。<br>
+            復元された星座は夜空に美しく輝き、永久的な効果をもたらします。
+          </div>
+          <div class="constellation-grid" id="constellation-list">
+            <!-- 動的にJavaScriptで生成します -->
+          </div>
+        </div>
+
+        <!-- タブ4: 宇宙の神秘 (プレステージ・設定) -->
+        <div class="tab-pane" id="cosmos-tab">
+          <div class="prestige-container">
+            <div class="prestige-desc">
+              現在の星屑をすべて宇宙に還元し、<strong>超新星爆発（プレステージ）</strong>を起こします。<br>
+              これにより「流星の破片」を獲得し、次回から星屑の獲得効率が大幅に向上します。
+            </div>
+            
+            <div class="prestige-status">
+              <div class="prestige-row">
+                <span>今回の累計星屑:</span>
+                <span id="prestige-current-stardust">0</span>
+              </div>
+              <div class="prestige-row">
+                <span>獲得可能な「流星の破片」:</span>
+                <span id="prestige-gain-shards" style="color: var(--color-shard); font-weight: bold;">+0</span>
+              </div>
+              <div class="prestige-row">
+                <span>破片1つにつき:</span>
+                <span style="color: #22c55e;">生産力 +10%</span>
+              </div>
+            </div>
+
+            <button id="prestige-btn" class="prestige-btn">
+              超新星爆発を起こす
+            </button>
+
+            <div style="width: 100%; border-top: 1px solid var(--panel-border); margin: 10px 0;"></div>
+
+            <!-- 音量・設定エリア -->
+            <div style="width: 100%; text-align: left;">
+              <h3 style="font-size: 0.95rem; margin-bottom: 12px;">システム設定</h3>
+              
+              <div class="settings-row">
+                <span class="settings-label">効果音 (Sound Effect)</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="sound-toggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+              
+              <div class="settings-row">
+                <span class="settings-label">観測データを消去</span>
+                <button id="reset-game-btn" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; padding: 6px 12px; border-radius: 8px; font-size: 0.75rem; cursor: pointer; transition: var(--transition-smooth);">
+                  データ初期化
+                </button>
+              </div>
+
+              <div class="help-section">
+                <strong>遊び方</strong><br>
+                1. 夜空を横切る「流れ星」を見つけたらクリックしましょう。<br>
+                2. 星屑が集まったら、技術や設備をアップグレードして自動収集させます。<br>
+                3. 星座を復元すると、夜空にその形が浮かび上がり、ボーナスが得られます。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UI復元ボタン (UI非表示中に表示) -->
+    <button id="restore-ui-btn" class="interactive">
+      🌌 観測パネルを開く
+    </button>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast">お知らせ</div>
+
+  <!-- ゲームスクリプト -->
+  <script src="app.js"></script>
+</body>
+</html>

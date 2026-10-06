@@ -1,0 +1,1292 @@
+/**
+ * 星屑の観測者 - Nagareboshi Idle
+ * ゲームロジック & 演出スクリプト
+ */
+
+// --- 1. ゲームの初期データ定義 ---
+const INITIAL_STATE = {
+  stardust: 0,
+  totalStardust: 0,
+  shards: 0,
+  soundEnabled: true,
+  
+  // 技術強化のレベル
+  tech: {
+    net: 0,       // 星屑の網 (クリック効率)
+    forecast: 0,  // 流星予報 (出現頻度)
+    lens: 0,      // 観測用レンズ (移動速度低下)
+    wide: 0,      // 広角視野 (同時出現数)
+    lucky: 0,     // 幸運の兆し (レア流星率)
+    drone: 0      // 捕獲ドローン (オートクリック)
+  },
+  
+  // 設備のレベル
+  equip: {
+    binoculars: 0,
+    telescope: 0,
+    camera: 0,
+    observatory: 0,
+    orbit: 0
+  },
+  
+  // 解放済みの星座 (ID: true)
+  constellations: {
+    ursamajor: false,
+    orion: false,
+    cassiopeia: false,
+    cygnus: false
+  }
+};
+
+let state = JSON.parse(JSON.stringify(INITIAL_STATE));
+
+// --- 2. 各種定数定義（アップグレード情報など） ---
+
+// 技術強化のパラメータ
+const TECH_INFO = {
+  net: {
+    name: "星屑の網",
+    desc: "クリック時に得られる星屑の量を増やします。",
+    baseCost: 10,
+    costMult: 1.5,
+    icon: "🕸️",
+    getEffect: (lv) => `クリック時の星屑 +${lv + 1}`
+  },
+  forecast: {
+    name: "流星予報",
+    desc: "流れ星が出現する頻度を高くします。",
+    baseCost: 80,
+    costMult: 1.6,
+    maxLevel: 15, // 出現間隔 -75% で頭打ち
+    icon: "📅",
+    getEffect: (lv) => `出現間隔 -${Math.min(75, lv * 5)}%`
+  },
+  lens: {
+    name: "観測用レンズ",
+    desc: "流れ星の移動速度を遅くし、クリックしやすくします。",
+    baseCost: 50,
+    costMult: 1.4,
+    maxLevel: 10, // 速度 -50% で頭打ち
+    icon: "🔍",
+    getEffect: (lv) => `流星の速度 -${Math.min(50, lv * 5)}%`
+  },
+  wide: {
+    name: "広角視野",
+    desc: "夜空に同時に流れる流れ星の最大数を増やします。",
+    baseCost: 200,
+    costMult: 2.2,
+    icon: "🔭",
+    getEffect: (lv) => `最大同時出現数: ${1 + lv}個`
+  },
+  lucky: {
+    name: "幸運の兆し",
+    desc: "レア・エピック・レジェンダリーな流れ星の出現率を上げます。",
+    baseCost: 150,
+    costMult: 1.8,
+    icon: "🍀",
+    getEffect: (lv) => `レア出現率 +${lv * 20}%`
+  },
+  drone: {
+    name: "流星捕獲ドローン",
+    desc: "流れ星を自動で一定の確率でクリックしてくれます。",
+    baseCost: 500,
+    costMult: 2.0,
+    maxLevel: 30, // 捕獲確率 90% で頭打ち
+    icon: "🛸",
+    getEffect: (lv) => `2秒ごとに ${Math.min(90, lv * 3)}% の確率で自動捕獲`
+  }
+};
+
+// 設備のパラメータ
+const EQUIP_INFO = {
+  binoculars: {
+    name: "手動双眼鏡",
+    desc: "手軽に空を眺め、自動で星屑を集めます。",
+    baseCost: 15,
+    costMult: 1.15,
+    sps: 0.1,
+    icon: "🕶️"
+  },
+  telescope: {
+    name: "天体望遠鏡",
+    desc: "より遠くの宇宙を観測し、星屑を収集します。",
+    baseCost: 100,
+    costMult: 1.15,
+    sps: 1,
+    icon: "🔭"
+  },
+  camera: {
+    name: "自動追尾カメラ",
+    desc: "夜空をデジタルで常時スキャンします。",
+    baseCost: 1100,
+    costMult: 1.15,
+    sps: 8,
+    icon: "📷"
+  },
+  observatory: {
+    name: "私立天文台",
+    desc: "ドーム型の施設から、本格的な天体観測を行います。",
+    baseCost: 12000,
+    costMult: 1.15,
+    sps: 47,
+    icon: "🏛️"
+  },
+  orbit: {
+    name: "軌道宇宙望遠鏡",
+    desc: "大気の影響を受けない宇宙空間から大量の星屑を収集します。",
+    baseCost: 130000,
+    costMult: 1.15,
+    sps: 260,
+    icon: "🛰️"
+  }
+};
+
+// 星座のパラメータとビジュアル配置（キャンバスに対する相対座標 x: 0~1, y: 0~1）
+const CONSTELLATIONS_INFO = {
+  ursamajor: {
+    name: "おおぐま座 (北斗七星)",
+    desc: "自動収集(SPS)効率が 15% 上昇します。",
+    cost: 5000,
+    currency: "stardust",
+    bonus: "SPS +15%",
+    icon: "🐻",
+    stars: [
+      { x: 0.15, y: 0.15 },
+      { x: 0.18, y: 0.18 },
+      { x: 0.22, y: 0.19 },
+      { x: 0.25, y: 0.22 },
+      { x: 0.24, y: 0.28 },
+      { x: 0.29, y: 0.29 },
+      { x: 0.31, y: 0.23 }
+    ],
+    lines: [
+      [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]
+    ]
+  },
+  orion: {
+    name: "オリオン座",
+    desc: "クリック時の星屑獲得量が 20% 上昇します。",
+    cost: 20000,
+    currency: "stardust",
+    bonus: "クリック効率 +20%",
+    icon: "🏹",
+    stars: [
+      { x: 0.75, y: 0.20 }, // ベテルギウス (左上)
+      { x: 0.85, y: 0.22 }, // ベラトリックス (右上)
+      { x: 0.79, y: 0.32 }, // 三つ星左
+      { x: 0.80, y: 0.33 }, // 三つ星中
+      { x: 0.81, y: 0.34 }, // 三つ星右
+      { x: 0.77, y: 0.45 }, // サイフ (左下)
+      { x: 0.83, y: 0.44 }  // リゲル (右下)
+    ],
+    lines: [
+      [0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [5, 6]
+    ]
+  },
+  cassiopeia: {
+    name: "カシオペヤ座",
+    desc: "流れ星の発生確率が 10% 上昇します。",
+    cost: 100000,
+    currency: "stardust",
+    bonus: "発生確率 +10%",
+    icon: "👑",
+    stars: [
+      { x: 0.20, y: 0.50 },
+      { x: 0.23, y: 0.43 },
+      { x: 0.27, y: 0.47 },
+      { x: 0.31, y: 0.42 },
+      { x: 0.35, y: 0.48 }
+    ],
+    lines: [
+      [0, 1], [1, 2], [2, 3], [3, 4]
+    ]
+  },
+  cygnus: {
+    name: "はくちょう座",
+    desc: "レア流れ星の出現率が 15% 上昇します。",
+    cost: 5, // 破片が通貨
+    currency: "shard",
+    bonus: "レア率 +15%",
+    icon: "🦢",
+    stars: [
+      { x: 0.60, y: 0.75 }, // デネブ (尾)
+      { x: 0.65, y: 0.70 }, // 胴体中央
+      { x: 0.72, y: 0.63 }, // 頭部
+      { x: 0.58, y: 0.65 }, // 左翼端
+      { x: 0.62, y: 0.68 }, // 左翼中間
+      { x: 0.68, y: 0.72 }, // 右翼中間
+      { x: 0.72, y: 0.74 }  // 右翼端
+    ],
+    lines: [
+      [0, 1], [1, 2], [1, 4], [4, 3], [1, 5], [5, 6]
+    ]
+  }
+};
+
+// --- 3. 効果音マネージャー (Web Audio API: 完全無料、オフライン動作) ---
+class SoundManager {
+  constructor() {
+    this.ctx = null;
+  }
+  
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+  }
+
+  playTone(freq, type, duration, volume = 0.15, delay = 0) {
+    if (!state.soundEnabled) return;
+    this.init();
+    
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    
+    osc.type = type; // 'sine', 'triangle', 'sawtooth', 'square'
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+    
+    gain.gain.setValueAtTime(volume, this.ctx.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + delay + duration);
+    
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    
+    osc.start(this.ctx.currentTime + delay);
+    osc.stop(this.ctx.currentTime + delay + duration);
+  }
+
+  // 通常クリック音：澄んだ高いチャイム
+  playCommon() {
+    this.playTone(880, 'sine', 0.25, 0.1); // A5
+  }
+
+  // レアクリック音：少し高音の二重奏
+  playRare() {
+    this.playTone(1046.50, 'sine', 0.3, 0.12, 0); // C6
+    this.playTone(1318.51, 'sine', 0.3, 0.08, 0.05); // E6
+  }
+
+  // エピッククリック音：アルペジオ
+  playEpic() {
+    const tones = [587.33, 783.99, 987.77, 1174.66]; // D5, G5, B5, D6
+    tones.forEach((freq, idx) => {
+      this.playTone(freq, 'sine', 0.4, 0.08, idx * 0.05);
+    });
+  }
+
+  // レジェンダリークリック音：魔法のようなきらめき音
+  playLegendary() {
+    const tones = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98]; // C5~G6
+    tones.forEach((freq, idx) => {
+      this.playTone(freq, 'sine', 0.5, 0.06, idx * 0.04);
+    });
+  }
+
+  // 購入音：心地よい上昇音
+  playBuy() {
+    this.playTone(523.25, 'triangle', 0.15, 0.08, 0); // C5
+    this.playTone(659.25, 'triangle', 0.18, 0.08, 0.06); // E5
+  }
+
+  // 星座復元音：神秘的な和音
+  playConstellation() {
+    const now = 0;
+    const notes = [261.63, 329.63, 392.00, 523.25, 659.25]; // C4, E4, G4, C5, E5
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, 'sine', 1.0, 0.08, idx * 0.08);
+    });
+  }
+
+  // プレステージ（超新星爆発）音：ダイナミックな下降＆余韻
+  playPrestige() {
+    this.playTone(150, 'sawtooth', 1.2, 0.15, 0);
+    this.playTone(75, 'sine', 1.5, 0.2, 0.2);
+  }
+}
+
+const sound = new SoundManager();
+
+// --- 4. ビジュアル・エフェクト & Canvas マネージャー ---
+const canvas = document.getElementById("space-canvas");
+const ctx = canvas.getContext("2d");
+
+let stars = [];           // 背景の瞬く星々
+let shootingStars = [];   // 現在流れている流れ星
+let particles = [];       // クリック時の飛び散る火花
+let floatingTexts = [];   // 獲得星屑のふわふわテキスト
+
+// Canvasのリサイズ対応
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  
+  // 背景の星々の再初期化（画面サイズに応じた数）
+  if (stars.length === 0) {
+    const count = Math.floor((canvas.width * canvas.height) / 4000);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        size: Math.random() * 1.5 + 0.5,
+        baseAlpha: Math.random() * 0.7 + 0.3,
+        alpha: 0,
+        twinkleSpeed: 0.01 + Math.random() * 0.02,
+        twinklePhase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+// --- パーティクルクラス (エフェクト用) ---
+class Particle {
+  constructor(x, y, color) {
+    this.x = x;
+    this.y = y;
+    this.vx = (Math.random() - 0.5) * 8;
+    this.vy = (Math.random() - 0.5) * 8 - 2; // 上方向へ飛び散りやすく
+    this.size = Math.random() * 3 + 1;
+    this.color = color;
+    this.alpha = 1;
+    this.decay = 0.02 + Math.random() * 0.02;
+    this.gravity = 0.08;
+  }
+  
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vy += this.gravity; // 重力効果
+    this.vx *= 0.98; // 空気抵抗
+    this.alpha -= this.decay;
+  }
+  
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = this.alpha;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = this.color;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// --- 浮遊テキストクラス ---
+class FloatingText {
+  constructor(x, y, text, color) {
+    this.x = x;
+    this.y = y;
+    this.text = text;
+    this.color = color;
+    this.vy = -1.2;
+    this.alpha = 1;
+    this.decay = 0.015;
+  }
+  
+  update() {
+    this.y += this.vy;
+    this.alpha -= this.decay;
+  }
+  
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = this.alpha;
+    ctx.font = "bold 16px 'Outfit', sans-serif";
+    ctx.fillStyle = this.color;
+    ctx.shadowBlur = 4;
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
+    ctx.textAlign = "center";
+    ctx.fillText(this.text, this.x, this.y);
+    ctx.restore();
+  }
+}
+
+// --- 流れ星クラス (ゲームの主役) ---
+class ShootingStar {
+  constructor() {
+    // 画面外の左上・右上から流す
+    const startFromLeft = Math.random() > 0.5;
+    this.size = Math.random() * 2 + 1.5;
+    
+    if (startFromLeft) {
+      this.x = -50 - Math.random() * 100;
+      this.y = Math.random() * (canvas.height * 0.4);
+      this.angle = Math.PI / 6 + (Math.random() * Math.PI / 12); // 30度付近
+    } else {
+      this.x = canvas.width + 50 + Math.random() * 100;
+      this.y = Math.random() * (canvas.height * 0.4);
+      this.angle = Math.PI * 5/6 - (Math.random() * Math.PI / 12); // 150度付近
+    }
+    
+    // レア度の判定
+    let luckyBonus = 1 + (state.tech.lucky * 0.2); // 幸運の兆しボーナス
+    // はくちょう座のボーナス: レア率+15%
+    if (state.constellations.cygnus) {
+      luckyBonus *= 1.15;
+    }
+    const roll = Math.random() * 100;
+    
+    // 発生倍率を加味した抽選
+    if (roll < 0.1 * luckyBonus) {
+      this.rarity = "legendary";
+      this.color = "#ec4899"; // レジェンダリー：虹色/ピンク
+      this.baseSpeed = 1.5; // 非常にゆっくり
+      this.size = 6.0;
+    } else if (roll < 1.0 * luckyBonus) {
+      this.rarity = "epic";
+      this.color = "#eab308"; // エピック：ゴールド
+      this.baseSpeed = 3.5;  // 遅め
+      this.size = 4.5;
+    } else if (roll < 6.0 * luckyBonus) {
+      this.rarity = "rare";
+      this.color = "#3b82f6"; // レア：ブルー
+      this.baseSpeed = 7.0;  // 少し速い
+      this.size = 3.0;
+    } else {
+      this.rarity = "common";
+      this.color = "#ffffff"; // コモン：ホワイト
+      this.baseSpeed = 5.0;  // 普通
+    }
+    
+    // 移動速度の減衰（観測用レンズの効果）
+    const speedReduction = 1 - (Math.min(10, state.tech.lens) * 0.05); // 最大-50%
+    this.speed = this.baseSpeed * (0.8 + Math.random() * 0.4) * speedReduction;
+    
+    this.vx = Math.cos(this.angle) * this.speed;
+    this.vy = Math.sin(this.angle) * this.speed;
+    
+    this.tail = [];
+    this.tailLength = this.rarity === "legendary" ? 45 : (this.rarity === "epic" ? 30 : 15);
+    this.dead = false;
+    this.hue = 0; // レジェンダリーの虹色変化用
+    
+    // 当たり判定用（当たり判定は少し広めに）
+    this.clickRadius = this.size * 5 + 25; 
+  }
+  
+  // 画面外へ抜けたかどうか
+  isOffscreen() {
+    return (this.vx > 0 && this.x > canvas.width + 100) ||
+           (this.vx < 0 && this.x < -100) ||
+           this.y > canvas.height + 100;
+  }
+
+  update() {
+    // 画面外に抜けたら尾を縮めていき、尾が消えたら死亡判定
+    if (this.isOffscreen()) {
+      this.tail.shift();
+      if (this.tail.length === 0) this.dead = true;
+      return;
+    }
+
+    // 尾の軌跡を記録
+    this.tail.push({ x: this.x, y: this.y });
+    if (this.tail.length > this.tailLength) {
+      this.tail.shift();
+    }
+    
+    this.x += this.vx;
+    this.y += this.vy;
+    
+    // レジェンダリーの色相更新
+    if (this.rarity === "legendary") {
+      this.hue = (this.hue + 2) % 360;
+      this.color = `hsl(${this.hue}, 100%, 70%)`;
+    }
+  }
+  
+  draw() {
+    if (this.tail.length < 2) return;
+    
+    // 尾（テール）の描画
+    ctx.save();
+    for (let i = 1; i < this.tail.length; i++) {
+      const p1 = this.tail[i - 1];
+      const p2 = this.tail[i];
+      const progress = i / this.tail.length;
+      
+      ctx.globalAlpha = progress * 0.4;
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = this.size * progress;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    
+    // 流星の核（頭部）
+    ctx.globalAlpha = 1.0;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = this.color;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  
+  // クリック判定
+  checkClick(cx, cy) {
+    const dist = Math.hypot(this.x - cx, this.y - cy);
+    return dist <= this.clickRadius;
+  }
+}
+
+// --- 5. ゲームロジック・数値計算 ---
+
+// 累計ボーナス倍率（星座と流星の破片から計算）
+function getGlobalMultiplier() {
+  let mult = 1.0;
+  
+  // 1. 流星の破片による強化 (+10% / 1破片)
+  mult += state.shards * 0.1;
+  
+  return mult;
+}
+
+// 自動収集効率(SPS)の倍率
+function getSPSMultiplier() {
+  let mult = getGlobalMultiplier();
+  // おおぐま座のボーナス: 自動収集+15%
+  if (state.constellations.ursamajor) {
+    mult *= 1.15;
+  }
+  return mult;
+}
+
+// クリック効率の倍率
+function getClickMultiplier() {
+  let mult = getGlobalMultiplier();
+  // オリオン座のボーナス: クリック効率+20%
+  if (state.constellations.orion) {
+    mult *= 1.20;
+  }
+  return mult;
+}
+
+// 流れ星発生率の倍率
+function getSpawnRateMultiplier() {
+  let mult = 1.0;
+  // カシオペヤ座のボーナス: 発生率+10%
+  if (state.constellations.cassiopeia) {
+    mult *= 1.10;
+  }
+  return mult;
+}
+
+// 星屑クリック獲得量計算
+function getClickValue() {
+  const baseValue = 1 + state.tech.net;
+  return Math.round(baseValue * getClickMultiplier());
+}
+
+// 自動収集(SPS)計算
+function getSPS() {
+  let totalSPS = 0;
+  Object.keys(state.equip).forEach(key => {
+    const level = state.equip[key];
+    const spsPerLevel = EQUIP_INFO[key].sps;
+    totalSPS += level * spsPerLevel;
+  });
+  return totalSPS * getSPSMultiplier();
+}
+
+// 数値のフォーマット化 (例: 1,234.5, 大きくなったら 12.3K, 1.45Mなど)
+function formatNumber(num) {
+  if (num === 0) return "0";
+  if (num < 1000) {
+    // 設備が0.1などの端数を持つので、適宜小数を残す
+    return num % 1 === 0 ? num.toString() : num.toFixed(1);
+  }
+  
+  const suffixes = ["", "K", "M", "B", "T", "Qa", "Qi"];
+  const i = Math.floor(Math.log10(num) / 3);
+  
+  if (i >= suffixes.length) {
+    return num.toExponential(2);
+  }
+  
+  const formatted = (num / Math.pow(10, i * 3)).toFixed(2);
+  // 末尾の.00などを取り除く
+  return parseFloat(formatted) + suffixes[i];
+}
+
+// --- 6. イベント処理とクリックハンドリング ---
+
+// 流れ星をクリックしたときの獲得処理
+function harvestStar(star, x, y) {
+  // 1. 効果音
+  if (star.rarity === "common") sound.playCommon();
+  else if (star.rarity === "rare") sound.playRare();
+  else if (star.rarity === "epic") sound.playEpic();
+  else if (star.rarity === "legendary") sound.playLegendary();
+  
+  // 2. 星屑の獲得
+  let clickVal = getClickValue();
+  let mult = 1;
+  let shardGain = 0;
+  
+  if (star.rarity === "rare") mult = 5;
+  else if (star.rarity === "epic") {
+    mult = 25;
+    shardGain = 1;
+  } else if (star.rarity === "legendary") {
+    mult = 100;
+    // 3〜5個のランダムな破片
+    shardGain = Math.floor(Math.random() * 3) + 3;
+  }
+  
+  const finalStardust = clickVal * mult;
+  state.stardust += finalStardust;
+  state.totalStardust += finalStardust;
+  state.shards += shardGain;
+  
+  // 3. パーティクル生成
+  const pCount = star.rarity === "legendary" ? 40 : (star.rarity === "epic" ? 25 : 12);
+  for (let i = 0; i < pCount; i++) {
+    particles.push(new Particle(star.x, star.y, star.color));
+  }
+  
+  // 4. 浮遊テキスト
+  let label = `+${formatNumber(finalStardust)} ✦`;
+  if (shardGain > 0) {
+    label += ` / +${shardGain} 💎`;
+  }
+  floatingTexts.push(new FloatingText(star.x, star.y, label, star.color));
+  
+  // 5. 死亡フラグ
+  star.dead = true;
+  
+  // UI更新
+  updateUI();
+  saveGame();
+}
+
+// 画面全体のクリック/タップ検知
+window.addEventListener("click", (e) => {
+  // UIパネルやヘッダーなど、UI要素上でのクリックは無視
+  if (e.target.closest('.interactive')) return;
+  
+  const cx = e.clientX;
+  const cy = e.clientY;
+  
+  // 画面上の流れ星を走査してクリック判定
+  let hit = false;
+  for (let i = shootingStars.length - 1; i >= 0; i--) {
+    const star = shootingStars[i];
+    if (star.checkClick(cx, cy)) {
+      harvestStar(star, cx, cy);
+      hit = true;
+      break; // 1回で1つの流れ星だけを捕獲
+    }
+  }
+  
+  // 空をクリックしたときの小さなエフェクト
+  if (!hit) {
+    // 星屑が飛び散る
+    for (let i = 0; i < 3; i++) {
+      particles.push(new Particle(cx, cy, "rgba(255, 255, 255, 0.3)"));
+    }
+  }
+});
+
+// --- 7. スポナー (流れ星の自動生成) ---
+let spawnTimer = 0;
+
+function handleSpawning(deltaTime) {
+  spawnTimer += deltaTime;
+  
+  // 流れ星予報のレベルに応じた出現インターバル（秒）
+  // 初期値: 約12秒〜18秒の間隔
+  // レベルごとに最大75%間隔短縮
+  const forecastReduction = Math.min(0.75, state.tech.forecast * 0.05);
+  const baseInterval = 15000 * (1 - forecastReduction); // ミリ秒換算
+  const interval = baseInterval / getSpawnRateMultiplier();
+  
+  const maxStars = 1 + state.tech.wide;
+  
+  if (spawnTimer >= interval) {
+    spawnTimer = 0;
+    
+    if (shootingStars.length < maxStars) {
+      shootingStars.push(new ShootingStar());
+    }
+  }
+}
+
+// 自動捕獲ドローンの処理（2秒ごとに一定確率で実行）
+let droneTimer = 0;
+function handleDrone(deltaTime) {
+  if (state.tech.drone <= 0) return;
+  
+  droneTimer += deltaTime;
+  if (droneTimer >= 2000) {
+    droneTimer = 0;
+    
+    // 画面上に流れ星が存在する場合（画面外へ抜けた星は対象外）
+    const targets = shootingStars.filter(s => !s.dead && !s.isOffscreen());
+    if (targets.length > 0) {
+      const probability = Math.min(0.90, state.tech.drone * 0.03); // レベルごとに3%
+      if (Math.random() < probability) {
+        // ランダムに1つ捕獲
+        const targetIdx = Math.floor(Math.random() * targets.length);
+        const star = targets[targetIdx];
+        
+        // 捕獲位置は流れ星の座標
+        harvestStar(star, star.x, star.y);
+        
+        // ドローンによる捕獲があった場合、ドローン用の浮遊テキスト
+        floatingTexts.push(new FloatingText(star.x, star.y - 20, "Auto Captured 🛸", "#7f5af0"));
+      }
+    }
+  }
+}
+
+// --- 8. アップグレード・星座・プレステージ処理 (UI/システム連携) ---
+
+// アップグレードのコスト計算
+function getTechCost(id) {
+  const level = state.tech[id];
+  const info = TECH_INFO[id];
+  return Math.round(info.baseCost * Math.pow(info.costMult, level));
+}
+
+// 技術が最大レベルに達しているか（maxLevel 未設定は上限なし）
+function isTechMaxed(id) {
+  const max = TECH_INFO[id].maxLevel;
+  return max !== undefined && state.tech[id] >= max;
+}
+
+function getEquipCost(id) {
+  const level = state.equip[id];
+  const info = EQUIP_INFO[id];
+  return Math.round(info.baseCost * Math.pow(info.costMult, level));
+}
+
+// 技術購入
+function buyTech(id) {
+  if (isTechMaxed(id)) return;
+  const cost = getTechCost(id);
+  if (state.stardust >= cost) {
+    state.stardust -= cost;
+    state.tech[id]++;
+    sound.playBuy();
+    showToast(`${TECH_INFO[id].name} を強化しました！`);
+    updateUI();
+    saveGame();
+  }
+}
+
+// 設備購入
+function buyEquip(id) {
+  const cost = getEquipCost(id);
+  if (state.stardust >= cost) {
+    state.stardust -= cost;
+    state.equip[id]++;
+    sound.playBuy();
+    showToast(`${EQUIP_INFO[id].name} を導入しました！`);
+    updateUI();
+    saveGame();
+  }
+}
+
+// 星座の復元
+function restoreConstellation(id) {
+  const info = CONSTELLATIONS_INFO[id];
+  if (state.constellations[id]) return; // 既に復元済み
+  
+  if (info.currency === "stardust") {
+    if (state.stardust >= info.cost) {
+      state.stardust -= info.cost;
+      state.constellations[id] = true;
+      triggerConstellationRestore(id);
+    }
+  } else if (info.currency === "shard") {
+    if (state.shards >= info.cost) {
+      state.shards -= info.cost;
+      state.constellations[id] = true;
+      triggerConstellationRestore(id);
+    }
+  }
+}
+
+// 星座復元演出の開始
+function triggerConstellationRestore(id) {
+  const info = CONSTELLATIONS_INFO[id];
+  sound.playConstellation();
+  showToast(`星座「${info.name}」が夜空に復元されました！`);
+  
+  // その星座の各星の位置に華やかなエフェクトを発生させる
+  info.stars.forEach(star => {
+    const px = star.x * canvas.width;
+    const py = star.y * canvas.height;
+    for (let i = 0; i < 15; i++) {
+      particles.push(new Particle(px, py, "#ffd700"));
+    }
+  });
+  
+  updateUI();
+  saveGame();
+}
+
+// 超新星爆発（プレステージ）時の獲得破片数計算
+function getPrestigeGain() {
+  if (state.totalStardust < 1000000) return 0;
+  // 累計星屑から計算
+  const gain = Math.floor(Math.sqrt(state.totalStardust / 1000000) * 15);
+  // すでに持っている破片分の基準を差し引く、または単純に加算する設計
+  // ここでは「リセット時にその場で獲得できる追加破片数」を計算
+  return gain;
+}
+
+// プレステージ実行
+function performPrestige() {
+  const gain = getPrestigeGain();
+  if (gain <= 0) return;
+  
+  if (confirm("超新星爆発を起こしますか？\n集めた星屑、観測技術、設備はすべてリセットされますが、流星の破片を獲得し、今後より高効率でスタートできます。")) {
+    sound.playPrestige();
+    
+    // 破片の追加
+    state.shards += gain;
+    
+    // リセット処理（stardust、tech、equipを初期化。星座とshards、音声は維持）
+    state.stardust = 0;
+    state.totalStardust = 0;
+    state.tech = JSON.parse(JSON.stringify(INITIAL_STATE.tech));
+    state.equip = JSON.parse(JSON.stringify(INITIAL_STATE.equip));
+    
+    // プレステージ特別エフェクト（画面全体に白いフラッシュと大量のパーティクル）
+    for (let i = 0; i < 150; i++) {
+      particles.push(new Particle(
+        Math.random() * canvas.width, 
+        Math.random() * canvas.height, 
+        Math.random() > 0.5 ? "#00ffff" : "#ffffff"
+      ));
+    }
+    
+    showToast(`超新星爆発完了！破片を ${gain} 個手に入れました。`);
+    
+    updateUI();
+    saveGame();
+  }
+}
+
+// --- 9. UI のバインディング & 動的アップデート ---
+
+// トースト通知を表示
+let toastTimer = null;
+function showToast(text) {
+  const toast = document.getElementById("toast");
+  toast.innerText = text;
+  toast.classList.add("show");
+  
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 3000);
+}
+
+// タブの切り替え処理
+const tabButtons = document.querySelectorAll(".tab-btn");
+const tabPanes = document.querySelectorAll(".tab-pane");
+
+tabButtons.forEach(btn => {
+  btn.addEventListener("click", () => {
+    tabButtons.forEach(b => b.classList.remove("active"));
+    tabPanes.forEach(p => p.classList.remove("active"));
+    
+    btn.classList.add("active");
+    const targetId = btn.getAttribute("data-tab");
+    document.getElementById(targetId).classList.add("active");
+    
+    sound.init(); // ユーザーの初回UI操作に合わせてAudioContextの初期化を試みる
+  });
+});
+
+// UI表示切り替え（観測モード）
+const controlPanel = document.getElementById("control-panel");
+const viewModeBtn = document.getElementById("view-mode-btn");
+const restoreUiBtn = document.getElementById("restore-ui-btn");
+
+viewModeBtn.addEventListener("click", () => {
+  controlPanel.classList.add("hidden");
+  restoreUiBtn.classList.add("show");
+});
+
+restoreUiBtn.addEventListener("click", () => {
+  controlPanel.classList.remove("hidden");
+  restoreUiBtn.classList.remove("show");
+});
+
+// 音声切り替え
+const soundToggle = document.getElementById("sound-toggle");
+soundToggle.addEventListener("change", (e) => {
+  state.soundEnabled = e.target.checked;
+  saveGame();
+});
+
+// データ初期化
+const resetBtn = document.getElementById("reset-game-btn");
+resetBtn.addEventListener("click", () => {
+  if (confirm("本当に全ての観測データをリセットしますか？\n星座の解放状況や流星の破片も含め、完全に最初からになります。")) {
+    state = JSON.parse(JSON.stringify(INITIAL_STATE));
+    localStorage.removeItem("nagareboshi_idle_save");
+    showToast("データを完全に初期化しました。");
+    stars = []; // 星背景をリセットして再生成させる
+    resizeCanvas();
+    updateUI();
+  }
+});
+
+// プレステージボタンの紐付け
+document.getElementById("prestige-btn").addEventListener("click", performPrestige);
+
+// カードのDOM参照キャッシュ
+// 毎回 innerHTML で作り直すとクリック中の要素が差し替わって購入が空振りするため、
+// カードは初回だけ生成し、以降は数値・状態だけを書き換える
+const techCards = {};
+const equipCards = {};
+const constCards = {};
+
+// 値が変わったときだけ書き換える（不要な再描画を避ける）
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function setHTML(el, html) {
+  if (el.dataset.html !== html) {
+    el.innerHTML = html;
+    el.dataset.html = html;
+  }
+}
+
+// 技術強化・設備で共通のカードを生成
+function createUpgradeCard(container, info, onClick) {
+  const card = document.createElement("div");
+  card.className = "upgrade-card";
+  card.addEventListener("click", onClick);
+
+  card.innerHTML = `
+    <div class="upgrade-icon">${info.icon}</div>
+    <div class="upgrade-details">
+      <div class="upgrade-title-row">
+        <span class="upgrade-name">${info.name}</span>
+        <span class="upgrade-level"></span>
+      </div>
+      <span class="upgrade-desc">${info.desc}</span>
+      <span class="upgrade-effect"></span>
+    </div>
+    <div class="upgrade-cost-btn">
+      <span class="cost-label">必要星屑</span>
+      <div class="cost-value-container">
+        <span class="cost-val"></span>
+        <span class="cost-coin" style="color: var(--color-stardust);">✦</span>
+      </div>
+    </div>
+  `;
+  container.appendChild(card);
+
+  return {
+    card,
+    level: card.querySelector(".upgrade-level"),
+    effect: card.querySelector(".upgrade-effect"),
+    costBtn: card.querySelector(".upgrade-cost-btn"),
+    cost: card.querySelector(".cost-val")
+  };
+}
+
+// カードの表示内容を更新（isMax: 最大レベル到達で購入不可）
+function updateUpgradeCard(refs, levelText, effectText, cost, isMax = false) {
+  const canAfford = !isMax && state.stardust >= cost;
+  refs.card.classList.toggle("disabled", !canAfford && !isMax);
+  refs.card.classList.toggle("maxed", isMax);
+  refs.costBtn.classList.toggle("maxed", isMax);
+  refs.cost.classList.toggle("cant-afford", !canAfford && !isMax);
+  setText(refs.level, levelText);
+  setText(refs.effect, effectText);
+  setText(refs.cost, isMax ? "MAX" : formatNumber(cost));
+}
+
+// 技術強化リストの更新
+function renderTechList() {
+  const container = document.getElementById("tech-list");
+
+  Object.keys(TECH_INFO).forEach(id => {
+    const info = TECH_INFO[id];
+    if (!techCards[id]) {
+      techCards[id] = createUpgradeCard(container, info, () => buyTech(id));
+    }
+    const level = state.tech[id];
+    const isMax = isTechMaxed(id);
+    const levelText = isMax ? `Lv.${level} (MAX)` : `Lv.${level}`;
+    updateUpgradeCard(techCards[id], levelText, info.getEffect(level), getTechCost(id), isMax);
+  });
+}
+
+// 設備リストの更新
+function renderEquipList() {
+  const container = document.getElementById("equip-list");
+  const spsMult = getSPSMultiplier();
+
+  Object.keys(EQUIP_INFO).forEach(id => {
+    const info = EQUIP_INFO[id];
+    if (!equipCards[id]) {
+      equipCards[id] = createUpgradeCard(container, info, () => buyEquip(id));
+    }
+    const level = state.equip[id];
+    const effectText = `自動収集: +${formatNumber(info.sps * spsMult)}/秒 (合計: +${formatNumber(level * info.sps * spsMult)}/秒)`;
+    updateUpgradeCard(equipCards[id], `保有数: ${level}`, effectText, getEquipCost(id));
+  });
+}
+
+// 星座グリッドの更新
+function renderConstellationList() {
+  const container = document.getElementById("constellation-list");
+
+  Object.keys(CONSTELLATIONS_INFO).forEach(id => {
+    const info = CONSTELLATIONS_INFO[id];
+
+    if (!constCards[id]) {
+      const card = document.createElement("div");
+      card.className = "constellation-card";
+      // 復元済みの場合は restoreConstellation 側で弾かれる
+      card.addEventListener("click", () => restoreConstellation(id));
+
+      card.innerHTML = `
+        <div class="const-star-icon">${info.icon}</div>
+        <div class="const-name">${info.name}</div>
+        <div class="const-bonus">${info.bonus}</div>
+        <button class="const-btn interactive"></button>
+      `;
+      container.appendChild(card);
+      constCards[id] = { card, btn: card.querySelector(".const-btn") };
+    }
+
+    const { card, btn } = constCards[id];
+    const isUnlocked = state.constellations[id];
+
+    let canAfford = false;
+    let costCoin = "";
+    if (info.currency === "stardust") {
+      canAfford = state.stardust >= info.cost;
+      costCoin = `<span style="color: var(--color-stardust);">✦</span>`;
+    } else if (info.currency === "shard") {
+      canAfford = state.shards >= info.cost;
+      costCoin = `<span style="color: var(--color-shard);">💎</span>`;
+    }
+
+    card.classList.toggle("active-const", isUnlocked);
+    card.classList.toggle("cant-afford", !isUnlocked && !canAfford);
+    setHTML(btn, isUnlocked ? "復元完了" : `復元: ${formatNumber(info.cost)} ${costCoin}`);
+  });
+}
+
+// UIの全体更新
+function updateUI() {
+  document.getElementById("stardust-val").innerText = formatNumber(Math.floor(state.stardust));
+  document.getElementById("stardust-per-sec").innerText = `毎秒 +${formatNumber(getSPS())}`;
+  document.getElementById("shard-val").innerText = formatNumber(state.shards);
+  
+  // 破片ボーナス表示 (+10% / 1破片)
+  const shardBonusPct = state.shards * 10;
+  document.getElementById("shard-bonus").innerText = `ボーナス +${shardBonusPct}%`;
+  
+  // プレステージ関連の数値更新
+  // 破片の獲得量は「今回の累計星屑」で決まるため、所持数ではなく累計を表示
+  document.getElementById("prestige-current-stardust").innerText = formatNumber(Math.floor(state.totalStardust));
+  const gain = getPrestigeGain();
+  document.getElementById("prestige-gain-shards").innerText = `+${gain}`;
+  
+  const prestigeBtn = document.getElementById("prestige-btn");
+  if (gain > 0) {
+    prestigeBtn.removeAttribute("disabled");
+    prestigeBtn.innerText = `超新星爆発を起こす (破片 +${gain})`;
+  } else {
+    prestigeBtn.setAttribute("disabled", "true");
+    prestigeBtn.innerText = "超新星爆発 (星屑1.00M以上で可能)";
+  }
+  
+  soundToggle.checked = state.soundEnabled;
+  
+  // タブごとのレンダリング
+  renderTechList();
+  renderEquipList();
+  renderConstellationList();
+}
+
+// --- 10. メインループ & 描画処理 ---
+
+let lastTime = 0;
+let spsAccumulator = 0;
+
+// UI更新の間引き（毎フレームではなく一定間隔で反映）
+const UI_UPDATE_INTERVAL = 100; // ミリ秒
+let uiDirty = false;
+let uiTimer = 0;
+
+function gameLoop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  const deltaTime = timestamp - lastTime;
+  lastTime = timestamp;
+
+  // --- A. 更新処理 (Update) ---
+
+  // 自動収集(SPS)の加算処理
+  const sps = getSPS();
+  spsAccumulator += (sps * deltaTime) / 1000;
+  if (spsAccumulator >= 1) {
+    const integerGain = Math.floor(spsAccumulator);
+    state.stardust += integerGain;
+    state.totalStardust += integerGain;
+    spsAccumulator -= integerGain;
+    uiDirty = true;
+  }
+
+  uiTimer += deltaTime;
+  if (uiDirty && uiTimer >= UI_UPDATE_INTERVAL) {
+    uiTimer = 0;
+    uiDirty = false;
+    updateUI();
+  }
+  
+  // 流れ星スポナーの処理
+  handleSpawning(deltaTime);
+  
+  // 自動捕獲ドローンの処理
+  handleDrone(deltaTime);
+  
+  // 流れ星の更新
+  for (let i = shootingStars.length - 1; i >= 0; i--) {
+    const star = shootingStars[i];
+    star.update();
+    if (star.dead) {
+      shootingStars.splice(i, 1);
+    }
+  }
+  
+  // パーティクルの更新
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.update();
+    if (p.alpha <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+  
+  // 浮遊テキストの更新
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.update();
+    if (ft.alpha <= 0) {
+      floatingTexts.splice(i, 1);
+    }
+  }
+  
+  // --- B. 描画処理 (Draw) ---
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // 1. 星背景の描画（瞬き）
+  stars.forEach(star => {
+    star.twinklePhase += star.twinkleSpeed;
+    // サイン波を使って明滅させる
+    star.alpha = star.baseAlpha * (0.6 + 0.4 * Math.sin(star.twinklePhase));
+    
+    ctx.save();
+    ctx.globalAlpha = star.alpha;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+  
+  // 2. 解放済み星座の描画
+  Object.keys(CONSTELLATIONS_INFO).forEach(id => {
+    if (!state.constellations[id]) return;
+    
+    const info = CONSTELLATIONS_INFO[id];
+    
+    ctx.save();
+    // 星座の主星を結ぶ線を淡く描画
+    ctx.strokeStyle = "rgba(0, 255, 255, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = "rgba(0, 255, 255, 0.5)";
+    
+    info.lines.forEach(pair => {
+      const s1 = info.stars[pair[0]];
+      const s2 = info.stars[pair[1]];
+      ctx.beginPath();
+      ctx.moveTo(s1.x * canvas.width, s1.y * canvas.height);
+      ctx.lineTo(s2.x * canvas.width, s2.y * canvas.height);
+      ctx.stroke();
+    });
+    
+    // 星座の主星を描画
+    info.stars.forEach(star => {
+      ctx.fillStyle = "#ffd700";
+      ctx.shadowColor = "#ffd700";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(star.x * canvas.width, star.y * canvas.height, 4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  });
+  
+  // 3. 流れ星の描画
+  shootingStars.forEach(star => star.draw());
+  
+  // 4. パーティクルの描画
+  particles.forEach(p => p.draw());
+  
+  // 5. 浮遊テキストの描画
+  floatingTexts.forEach(ft => ft.draw());
+  
+  // 次フレームの予約
+  requestAnimationFrame(gameLoop);
+}
+
+// --- 11. セーブ & ロード管理 ---
+
+function saveGame() {
+  localStorage.setItem("nagareboshi_idle_save", JSON.stringify(state));
+}
+
+function loadGame() {
+  const savedData = localStorage.getItem("nagareboshi_idle_save");
+  if (savedData) {
+    try {
+      const parsed = JSON.parse(savedData);
+      
+      // 新しい機能やアップグレードが追加された際の後方互換性の担保
+      state = Object.assign({}, INITIAL_STATE, parsed);
+      
+      // 入れ子構造（tech, equip, constellations）も安全にマージ
+      state.tech = Object.assign({}, INITIAL_STATE.tech, parsed.tech);
+      state.equip = Object.assign({}, INITIAL_STATE.equip, parsed.equip);
+      state.constellations = Object.assign({}, INITIAL_STATE.constellations, parsed.constellations);
+      
+      showToast("天体データをロードしました。");
+    } catch (e) {
+      console.error("セーブデータの読み込みに失敗しました", e);
+      state = JSON.parse(JSON.stringify(INITIAL_STATE));
+    }
+  }
+}
+
+// 定期オートセーブ (10秒ごと)
+setInterval(saveGame, 10000);
+
+// --- 12. ゲームの起動 ---
+loadGame();
+updateUI();
+requestAnimationFrame(gameLoop);
