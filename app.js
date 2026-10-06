@@ -268,7 +268,7 @@ const CONSTELLATIONS_INFO = {
   aries: {
     name: "おひつじ座",
     group: "zodiac",
-    cost: 250000,
+    cost: 2e7,
     currency: "stardust",
     effect: { type: "click", value: 0.15 },
     icon: "♈",
@@ -278,7 +278,7 @@ const CONSTELLATIONS_INFO = {
   taurus: {
     name: "おうし座",
     group: "zodiac",
-    cost: 500000,
+    cost: 3e9,
     currency: "stardust",
     effect: { type: "sps", value: 0.15 },
     icon: "♉",
@@ -288,7 +288,7 @@ const CONSTELLATIONS_INFO = {
   gemini: {
     name: "ふたご座",
     group: "zodiac",
-    cost: 10,
+    cost: 8000,
     currency: "shard",
     effect: { type: "rare", value: 0.10 },
     icon: "♊",
@@ -298,7 +298,7 @@ const CONSTELLATIONS_INFO = {
   cancer: {
     name: "かに座",
     group: "zodiac",
-    cost: 1000000,
+    cost: 2e11,
     currency: "stardust",
     effect: { type: "spawn", value: 0.10 },
     icon: "♋",
@@ -308,7 +308,7 @@ const CONSTELLATIONS_INFO = {
   leo: {
     name: "しし座",
     group: "zodiac",
-    cost: 2500000,
+    cost: 1e12,
     currency: "stardust",
     effect: { type: "all", value: 0.10 },
     icon: "♌",
@@ -318,7 +318,7 @@ const CONSTELLATIONS_INFO = {
   virgo: {
     name: "おとめ座",
     group: "zodiac",
-    cost: 20,
+    cost: 60000,
     currency: "shard",
     effect: { type: "sps", value: 0.25 },
     icon: "♍",
@@ -328,7 +328,7 @@ const CONSTELLATIONS_INFO = {
   libra: {
     name: "てんびん座",
     group: "zodiac",
-    cost: 5000000,
+    cost: 5e12,
     currency: "stardust",
     effect: { type: "click", value: 0.30 },
     icon: "♎",
@@ -338,7 +338,7 @@ const CONSTELLATIONS_INFO = {
   scorpius: {
     name: "さそり座",
     group: "zodiac",
-    cost: 10000000,
+    cost: 8e12,
     currency: "stardust",
     effect: { type: "rare", value: 0.20 },
     icon: "♏",
@@ -348,7 +348,7 @@ const CONSTELLATIONS_INFO = {
   sagittarius: {
     name: "いて座",
     group: "zodiac",
-    cost: 40,
+    cost: 200000,
     currency: "shard",
     effect: { type: "spawn", value: 0.15 },
     icon: "♐",
@@ -358,7 +358,7 @@ const CONSTELLATIONS_INFO = {
   capricornus: {
     name: "やぎ座",
     group: "zodiac",
-    cost: 25000000,
+    cost: 2e13,
     currency: "stardust",
     effect: { type: "sps", value: 0.30 },
     icon: "♑",
@@ -368,7 +368,7 @@ const CONSTELLATIONS_INFO = {
   aquarius: {
     name: "みずがめ座",
     group: "zodiac",
-    cost: 50000000,
+    cost: 3e13,
     currency: "stardust",
     effect: { type: "click", value: 0.40 },
     icon: "♒",
@@ -378,7 +378,7 @@ const CONSTELLATIONS_INFO = {
   pisces: {
     name: "うお座",
     group: "zodiac",
-    cost: 80,
+    cost: 600000,
     currency: "shard",
     effect: { type: "all", value: 0.15 },
     icon: "♓",
@@ -391,7 +391,7 @@ const CONSTELLATIONS_INFO = {
     name: "へびつかい座",
     group: "hidden",
     hidden: true,
-    cost: 150,
+    cost: 700000,
     currency: "shard",
     effect: { type: "all", value: 0.50 },
     icon: "⛎",
@@ -758,13 +758,11 @@ class ShootingStar {
 // --- 5. ゲームロジック・数値計算 ---
 
 // 累計ボーナス倍率（星座と流星の破片から計算）
+// 破片1個あたりの生産ボーナス（累計獲得数で計算。使っても減らない）
+const SHARD_BONUS_PER_SHARD = 0.1;
+
 function getGlobalMultiplier() {
-  let mult = 1.0;
-  
-  // 1. 流星の破片による強化 (+10% / 累計獲得1破片。使っても減らない)
-  mult += state.totalShardsEarned * 0.1;
-  
-  return mult;
+  return 1.0 + state.totalShardsEarned * SHARD_BONUS_PER_SHARD;
 }
 
 // 自動収集効率(SPS)の倍率
@@ -1184,13 +1182,17 @@ function triggerConstellationRestore(id) {
 }
 
 // 超新星爆発（プレステージ）時の獲得破片数計算
+// 超新星爆発（プレステージ）の獲得量の設定
+// 獲得破片 = base × (今回の累計星屑 / threshold) ^ exponent
+const PRESTIGE = {
+  threshold: 1e6, // 超新星爆発に必要な今回の累計星屑
+  base: 15,
+  exponent: 0.5
+};
+
 function getPrestigeGain() {
-  if (state.totalStardust < 1000000) return 0;
-  // 累計星屑から計算
-  const gain = Math.floor(Math.sqrt(state.totalStardust / 1000000) * 15);
-  // すでに持っている破片分の基準を差し引く、または単純に加算する設計
-  // ここでは「リセット時にその場で獲得できる追加破片数」を計算
-  return gain;
+  if (state.totalStardust < PRESTIGE.threshold) return 0;
+  return Math.floor(PRESTIGE.base * Math.pow(state.totalStardust / PRESTIGE.threshold, PRESTIGE.exponent));
 }
 
 // プレステージ実行
@@ -1489,6 +1491,7 @@ function renderConstellationList() {
         <div class="const-star-icon"></div>
         <div class="const-name"></div>
         <div class="const-bonus"></div>
+        <div class="const-progress"><div class="const-progress-fill"></div></div>
         <button class="const-btn interactive"></button>
       `;
       container.appendChild(card);
@@ -1497,12 +1500,14 @@ function renderConstellationList() {
         icon: card.querySelector(".const-star-icon"),
         name: card.querySelector(".const-name"),
         bonus: card.querySelector(".const-bonus"),
+        progress: card.querySelector(".const-progress"),
+        progressFill: card.querySelector(".const-progress-fill"),
         btn: card.querySelector(".const-btn")
       };
     }
     lastGroup = info.group;
 
-    const { card, icon, name, bonus, btn } = constCards[id];
+    const { card, icon, name, bonus, progress, progressFill, btn } = constCards[id];
 
     // 姿を現していない隠し星座は正体を伏せる
     const revealed = isConstellationRevealed(id);
@@ -1514,6 +1519,7 @@ function renderConstellationList() {
       setHTML(btn, "未発見");
       card.classList.remove("active-const");
       card.classList.add("cant-afford");
+      progress.classList.remove("show");
       return;
     }
     setText(icon, info.icon);
@@ -1522,14 +1528,23 @@ function renderConstellationList() {
 
     const isUnlocked = state.constellations[id];
 
-    let canAfford = false;
+    let have = 0;
     let costCoin = "";
     if (info.currency === "stardust") {
-      canAfford = state.stardust >= info.cost;
+      have = state.stardust;
       costCoin = `<span style="color: var(--color-stardust);">✦</span>`;
     } else if (info.currency === "shard") {
-      canAfford = state.shards >= info.cost;
+      have = state.shards;
       costCoin = `<span style="color: var(--color-shard);">💎</span>`;
+    }
+    const canAfford = have >= info.cost;
+
+    // 復元までの進み具合（所持数 / コスト）をバーで表示
+    progress.classList.toggle("show", !isUnlocked);
+    if (!isUnlocked) {
+      const pct = `${Math.min(100, (have / info.cost) * 100).toFixed(1)}%`;
+      if (progressFill.style.width !== pct) progressFill.style.width = pct;
+      progress.title = `${formatNumber(Math.floor(have))} / ${formatNumber(info.cost)}`;
     }
 
     card.classList.toggle("active-const", isUnlocked);
