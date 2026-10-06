@@ -9,6 +9,7 @@ const INITIAL_STATE = {
   totalStardust: 0,
   shards: 0,
   soundEnabled: true,
+  lastTick: 0, // 最後にゲームが動いていた時刻（放置収益の計算用）
   
   // 技術強化のレベル
   tech: {
@@ -698,16 +699,19 @@ window.addEventListener("click", (e) => {
 });
 
 // --- 7. スポナー (流れ星の自動生成) ---
-let spawnTimer = 0;
+// 流れ星の基本出現間隔（ミリ秒）
+const BASE_SPAWN_INTERVAL = 4000;
+
+// 起動直後すぐに最初の流れ星が流れるよう、タイマーを満タンにしておく
+let spawnTimer = BASE_SPAWN_INTERVAL;
 
 function handleSpawning(deltaTime) {
   spawnTimer += deltaTime;
-  
-  // 流れ星予報のレベルに応じた出現インターバル（秒）
-  // 初期値: 約12秒〜18秒の間隔
-  // レベルごとに最大75%間隔短縮
+
+  // 流れ星予報のレベルに応じた出現インターバル
+  // 初期値: 4秒間隔、レベルごとに最大75%間隔短縮（最短1秒）
   const forecastReduction = Math.min(0.75, state.tech.forecast * 0.05);
-  const baseInterval = 15000 * (1 - forecastReduction); // ミリ秒換算
+  const baseInterval = BASE_SPAWN_INTERVAL * (1 - forecastReduction);
   const interval = baseInterval / getSpawnRateMultiplier();
   
   const maxStars = 1 + state.tech.wide;
@@ -883,15 +887,15 @@ function performPrestige() {
 
 // トースト通知を表示
 let toastTimer = null;
-function showToast(text) {
+function showToast(text, duration = 3000) {
   const toast = document.getElementById("toast");
   toast.innerText = text;
   toast.classList.add("show");
-  
+
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toast.classList.remove("show");
-  }, 3000);
+  }, duration);
 }
 
 // タブの切り替え処理
@@ -1132,10 +1136,24 @@ const UI_UPDATE_INTERVAL = 100; // ミリ秒
 let uiDirty = false;
 let uiTimer = 0;
 
+// 放置収益の設定
+const MAX_FRAME_DELTA = 1000;            // これ以上フレームが飛んだら放置扱い（ミリ秒）
+const OFFLINE_EFFICIENCY = 1.0;          // 放置中の自動収集効率（1.0 = 100%）
+const OFFLINE_MAX_SECONDS = 8 * 60 * 60; // 放置収益の上限時間（8時間）
+const OFFLINE_NOTIFY_SECONDS = 60;       // この秒数以上の放置で通知を出す
+
 function gameLoop(timestamp) {
   if (!lastTime) lastTime = timestamp;
-  const deltaTime = timestamp - lastTime;
+  let deltaTime = timestamp - lastTime;
   lastTime = timestamp;
+
+  // タブが裏に回っていた等でフレームが大きく飛んだ場合は、
+  // 経過時間を放置収益としてまとめて計算し、このフレームの進行は0扱いにする
+  if (deltaTime > MAX_FRAME_DELTA) {
+    grantOfflineEarnings();
+    deltaTime = 0;
+  }
+  state.lastTick = Date.now();
 
   // --- A. 更新処理 (Update) ---
 
@@ -1283,10 +1301,50 @@ function loadGame() {
   }
 }
 
+// 経過時間を「時間・分」の表記に変換
+function formatDuration(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (h > 0) return `${h}時間${m}分`;
+  if (m > 0) return `${m}分`;
+  return `${Math.floor(sec)}秒`;
+}
+
+// 放置収益：最後に動いていた時刻 (state.lastTick) からの経過時間ぶん、自動収集を加算
+function grantOfflineEarnings() {
+  if (!state.lastTick) return;
+
+  const now = Date.now();
+  const elapsedSec = Math.min(OFFLINE_MAX_SECONDS, (now - state.lastTick) / 1000);
+  state.lastTick = now;
+  if (elapsedSec <= 0) return;
+
+  const gain = Math.floor(getSPS() * elapsedSec * OFFLINE_EFFICIENCY);
+  if (gain <= 0) return;
+
+  state.stardust += gain;
+  state.totalStardust += gain;
+
+  // 短い中断（数十秒程度）は通知せず静かに加算
+  if (elapsedSec >= OFFLINE_NOTIFY_SECONDS) {
+    showToast(`🌙 留守の間（${formatDuration(elapsedSec)}）に星屑を ${formatNumber(gain)} ✦ 集めました`, 6000);
+  }
+
+  updateUI();
+  saveGame();
+}
+
 // 定期オートセーブ (10秒ごと)
 setInterval(saveGame, 10000);
 
+// タブを閉じる・裏に回すときにもセーブ（放置時間を正確に記録するため）
+window.addEventListener("pagehide", saveGame);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") saveGame();
+});
+
 // --- 12. ゲームの起動 ---
 loadGame();
+grantOfflineEarnings();
 updateUI();
 requestAnimationFrame(gameLoop);
