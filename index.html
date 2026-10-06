@@ -31,6 +31,14 @@
             <span class="resource-sub" id="shard-bonus">ボーナス +0%</span>
           </div>
         </div>
+        <!-- 流星群の開催中バッジ -->
+        <div class="resource-group meteor-badge" id="meteor-badge">
+          <div class="resource-icon meteor-icon">☄</div>
+          <div class="resource-value-container">
+            <span class="meteor-badge-title">流星群</span>
+            <span class="resource-sub" id="meteor-badge-time">残り 30秒</span>
+          </div>
+        </div>
       </div>
 
       <!-- UI表示/非表示の切り替え -->
@@ -156,6 +164,13 @@
 
   <!-- トースト通知 -->
   <div id="toast" class="toast">お知らせ</div>
+
+  <!-- 流星群の開幕演出（画面フラッシュと中央タイトル） -->
+  <div id="meteor-flash" class="meteor-flash"></div>
+  <div id="meteor-banner" class="meteor-banner">
+    <div class="meteor-banner-title">☄ 流星群 ☄</div>
+    <div class="meteor-banner-sub">30秒間、夜空に流れ星が降りそそぐ！</div>
+  </div>
 
   <!-- 確認ダイアログ -->
   <div id="confirm-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="confirm-title">

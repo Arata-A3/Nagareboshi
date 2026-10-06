@@ -872,6 +872,107 @@ input:checked + .slider:before {
   box-shadow: 0 4px 15px rgba(239, 68, 68, 0.35);
 }
 
+/* 流星群：開催中バッジ */
+.meteor-badge {
+  display: none;
+  border-color: rgba(236, 72, 153, 0.6);
+  background: rgba(127, 90, 240, 0.2);
+  animation: meteor-badge-glow 1.2s ease-in-out infinite alternate;
+}
+
+.meteor-badge.show {
+  display: flex;
+}
+
+.meteor-icon {
+  font-size: 1.4rem;
+  color: #f9a8d4;
+}
+
+.meteor-badge-title {
+  font-size: 1.1rem;
+  font-weight: 800;
+  background: linear-gradient(90deg, #f9a8d4, #a78bfa, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes meteor-badge-glow {
+  from { box-shadow: 0 0 10px rgba(236, 72, 153, 0.35); }
+  to   { box-shadow: 0 0 28px rgba(127, 90, 240, 0.8), 0 0 50px rgba(0, 255, 255, 0.25); }
+}
+
+/* 流星群：開幕の画面フラッシュ */
+.meteor-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 150;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.9), rgba(167, 139, 250, 0.5) 40%, rgba(0, 0, 0, 0) 75%);
+}
+
+.meteor-flash.show {
+  animation: meteor-flash 1.2s ease-out forwards;
+}
+
+@keyframes meteor-flash {
+  0%   { opacity: 0; }
+  10%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* 流星群：中央の大きなタイトル */
+.meteor-banner {
+  position: fixed;
+  top: 32%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 160;
+  opacity: 0;
+  width: calc(100vw - 32px);
+}
+
+.meteor-banner.show {
+  animation: meteor-banner 3.2s ease-out forwards;
+}
+
+.meteor-banner-title {
+  font-size: clamp(2.2rem, 8vw, 4.5rem);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: linear-gradient(90deg, #f9a8d4, #a78bfa, #67e8f9, #f9a8d4);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(167, 139, 250, 0.8));
+  animation: meteor-title-shine 1.5s linear infinite;
+}
+
+.meteor-banner-sub {
+  margin-top: 8px;
+  font-size: clamp(0.85rem, 2.5vw, 1.1rem);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-shadow: 0 0 12px rgba(127, 90, 240, 0.9);
+}
+
+@keyframes meteor-banner {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  12%  { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  20%  { transform: translate(-50%, -50%) scale(1); }
+  75%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+}
+
+@keyframes meteor-title-shine {
+  to { background-position: 200% center; }
+}
+
 /* レスポンシブ対応 */
 @media (max-width: 768px) {
   #control-panel {
@@ -888,5 +989,14 @@ input:checked + .slider:before {
   
   .constellation-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* 狭い画面ではヘッダーからはみ出さないよう、流星群バッジをヘッダーの下に出す */
+  .meteor-badge {
+    position: fixed;
+    top: 96px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 14px;
   }
 }

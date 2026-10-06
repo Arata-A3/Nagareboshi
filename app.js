@@ -307,6 +307,14 @@ class SoundManager {
     this.playTone(150, 'sawtooth', 1.2, 0.15, 0);
     this.playTone(75, 'sine', 1.5, 0.2, 0.2);
   }
+
+  // 流星群の到来音：高音へ駆け上がるきらめき
+  playMeteorShower() {
+    const tones = [659.25, 783.99, 987.77, 1318.51, 1567.98, 1975.53]; // E5~B6
+    tones.forEach((freq, idx) => {
+      this.playTone(freq, 'triangle', 0.6, 0.06, idx * 0.07);
+    });
+  }
 }
 
 const sound = new SoundManager();
@@ -411,7 +419,8 @@ class FloatingText {
 
 // --- 流れ星クラス (ゲームの主役) ---
 class ShootingStar {
-  constructor() {
+  // forcedRarity: "legendary" を指定するとレジェンダリー確定（流星群の開幕演出用）
+  constructor(forcedRarity = null) {
     // 画面外の左上・右上から流す
     const startFromLeft = Math.random() > 0.5;
     this.size = Math.random() * 2 + 1.5;
@@ -432,7 +441,11 @@ class ShootingStar {
     if (state.constellations.cygnus) {
       luckyBonus *= 1.15;
     }
-    const roll = Math.random() * 100;
+    // 流星群の開催中はレア率アップ
+    if (isMeteorShowerActive()) {
+      luckyBonus *= METEOR_SHOWER.rareMult;
+    }
+    const roll = forcedRarity === "legendary" ? 0 : Math.random() * 100;
     
     // 発生倍率を加味した抽選
     if (roll < 0.1 * luckyBonus) {
@@ -465,6 +478,8 @@ class ShootingStar {
     
     this.tail = [];
     this.tailLength = this.rarity === "legendary" ? 45 : (this.rarity === "epic" ? 30 : 15);
+    // 流星群の開催中は尾を長くして派手に
+    if (isMeteorShowerActive()) this.tailLength = Math.round(this.tailLength * 1.6);
     this.dead = false;
     this.hue = 0; // レジェンダリーの虹色変化用
     
@@ -699,6 +714,113 @@ window.addEventListener("click", (e) => {
   }
 });
 
+// --- 6.5 流星群イベント（たまに訪れる派手なボーナスタイム） ---
+const METEOR_SHOWER = {
+  minInterval: 10 * 60 * 1000, // 次の流星群までの最短（ミリ秒）
+  maxInterval: 15 * 60 * 1000, // 次の流星群までの最長（ミリ秒）
+  duration: 30 * 1000,         // 継続時間（ミリ秒）
+  spawnMult: 6,                // 出現ペースの倍率
+  extraStars: 8,               // 同時出現数の追加
+  rareMult: 3                  // レア率の倍率
+};
+
+let showerCountdown = randomShowerInterval(); // 次の流星群までの残り時間
+let showerRemaining = 0;                      // 開催中の残り時間（0なら非開催）
+let showerGlow = 0;                           // 夜空の発光の強さ（0〜1でフェード）
+let showerHue = 260;                          // 夜空の発光色（色相が移り変わる）
+let showerLastSec = -1;
+
+function randomShowerInterval() {
+  return METEOR_SHOWER.minInterval + Math.random() * (METEOR_SHOWER.maxInterval - METEOR_SHOWER.minInterval);
+}
+
+function isMeteorShowerActive() {
+  return showerRemaining > 0;
+}
+
+function startMeteorShower() {
+  showerRemaining = METEOR_SHOWER.duration;
+  showerLastSec = -1;
+  sound.playMeteorShower();
+
+  // 画面フラッシュ＋中央の大きなタイトル
+  const banner = document.getElementById("meteor-banner");
+  const flash = document.getElementById("meteor-flash");
+  [banner, flash].forEach(el => {
+    el.classList.remove("show");
+    void el.offsetWidth; // アニメーションを再始動させる
+    el.classList.add("show");
+  });
+
+  // 開幕の目玉：レジェンダリーが必ず1つ流れる
+  shootingStars.push(new ShootingStar("legendary"));
+  // すぐに次々と流れ始めるようスポナーを満タンにする
+  spawnTimer = Infinity;
+
+  document.getElementById("meteor-badge").classList.add("show");
+}
+
+function endMeteorShower() {
+  showerRemaining = 0;
+  showerCountdown = randomShowerInterval();
+  document.getElementById("meteor-badge").classList.remove("show");
+  showToast("☄ 流星群が過ぎ去りました。また夜空を見上げましょう。");
+}
+
+function handleMeteorShower(deltaTime) {
+  if (isMeteorShowerActive()) {
+    showerRemaining -= deltaTime;
+    if (showerRemaining <= 0) {
+      endMeteorShower();
+    } else {
+      // 残り秒数が変わったときだけ表示を更新
+      const sec = Math.ceil(showerRemaining / 1000);
+      if (sec !== showerLastSec) {
+        showerLastSec = sec;
+        setText(document.getElementById("meteor-badge-time"), `残り ${sec}秒`);
+      }
+    }
+  } else {
+    showerCountdown -= deltaTime;
+    if (showerCountdown <= 0) startMeteorShower();
+  }
+
+  // 夜空の発光をなめらかにフェードイン・アウト
+  const target = isMeteorShowerActive() ? 1 : 0;
+  showerGlow += (target - showerGlow) * Math.min(1, deltaTime / 600);
+  showerHue = (showerHue + deltaTime * 0.03) % 360;
+}
+
+// 流星群中の夜空の発光（オーロラ風に色が移り変わる）
+function drawMeteorShowerGlow() {
+  if (showerGlow < 0.01) return;
+
+  const pulse = 0.85 + 0.15 * Math.sin(performance.now() / 400);
+  const a = showerGlow * pulse;
+
+  ctx.save();
+  // 上空からの大きな光
+  const g1 = ctx.createRadialGradient(
+    canvas.width * 0.5, -canvas.height * 0.1, 0,
+    canvas.width * 0.5, -canvas.height * 0.1, canvas.height * 1.1
+  );
+  g1.addColorStop(0, `hsla(${showerHue}, 90%, 65%, ${0.35 * a})`);
+  g1.addColorStop(0.5, `hsla(${(showerHue + 60) % 360}, 90%, 55%, ${0.12 * a})`);
+  g1.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 横に流れるオーロラの帯
+  const bandY = canvas.height * (0.25 + 0.05 * Math.sin(performance.now() / 1500));
+  const g2 = ctx.createLinearGradient(0, bandY - 120, 0, bandY + 120);
+  g2.addColorStop(0, "rgba(0, 0, 0, 0)");
+  g2.addColorStop(0.5, `hsla(${(showerHue + 120) % 360}, 100%, 60%, ${0.12 * a})`);
+  g2.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, bandY - 120, canvas.width, 240);
+  ctx.restore();
+}
+
 // --- 7. スポナー (流れ星の自動生成) ---
 // 流れ星の基本出現間隔（ミリ秒）
 const BASE_SPAWN_INTERVAL = 4000;
@@ -713,9 +835,14 @@ function handleSpawning(deltaTime) {
   // 初期値: 4秒間隔、レベルごとに最大75%間隔短縮（最短1秒）
   const forecastReduction = Math.min(0.75, state.tech.forecast * 0.05);
   const baseInterval = BASE_SPAWN_INTERVAL * (1 - forecastReduction);
-  const interval = baseInterval / getSpawnRateMultiplier();
-  
-  const maxStars = 1 + state.tech.wide;
+  let interval = baseInterval / getSpawnRateMultiplier();
+  let maxStars = 1 + state.tech.wide;
+
+  // 流星群の開催中は出現ペースと同時出現数がアップ
+  if (isMeteorShowerActive()) {
+    interval /= METEOR_SHOWER.spawnMult;
+    maxStars += METEOR_SHOWER.extraStars;
+  }
   
   if (spawnTimer >= interval) {
     spawnTimer = 0;
@@ -1250,6 +1377,9 @@ function gameLoop(timestamp) {
     updateUI();
   }
   
+  // 流星群イベントの処理（スポナーより先に開催状態を更新）
+  handleMeteorShower(deltaTime);
+
   // 流れ星スポナーの処理
   handleSpawning(deltaTime);
   
@@ -1285,7 +1415,10 @@ function gameLoop(timestamp) {
   
   // --- B. 描画処理 (Draw) ---
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
+
+  // 0. 流星群の開催中は夜空をうっすら明るくする
+  drawMeteorShowerGlow();
+
   // 1. 星背景の描画（瞬き）
   stars.forEach(star => {
     star.twinklePhase += star.twinkleSpeed;
