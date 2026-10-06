@@ -53,6 +53,12 @@
       <div class="panel-content">
         <!-- タブ1: 技術強化 (クリック・発生率など) -->
         <div class="tab-pane active" id="tech-tab">
+          <div class="buy-amount">
+            <span class="buy-amount-label">まとめ買い</span>
+            <button class="buy-amount-btn active" data-amount="1">×1</button>
+            <button class="buy-amount-btn" data-amount="10">×10</button>
+            <button class="buy-amount-btn" data-amount="max">最大</button>
+          </div>
           <div class="upgrade-list" id="tech-list">
             <!-- 動的にJavaScriptで生成します -->
           </div>
@@ -60,6 +66,12 @@
 
         <!-- タブ2: 観測設備 (自動収集) -->
         <div class="tab-pane" id="equip-tab">
+          <div class="buy-amount">
+            <span class="buy-amount-label">まとめ買い</span>
+            <button class="buy-amount-btn active" data-amount="1">×1</button>
+            <button class="buy-amount-btn" data-amount="10">×10</button>
+            <button class="buy-amount-btn" data-amount="max">最大</button>
+          </div>
           <div class="upgrade-list" id="equip-list">
             <!-- 動的にJavaScriptで生成します -->
           </div>
@@ -144,6 +156,19 @@
 
   <!-- トースト通知 -->
   <div id="toast" class="toast">お知らせ</div>
+
+  <!-- 確認ダイアログ -->
+  <div id="confirm-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal">
+      <div class="modal-icon" id="confirm-icon">✦</div>
+      <h3 class="modal-title" id="confirm-title"></h3>
+      <p class="modal-message" id="confirm-message"></p>
+      <div class="modal-actions">
+        <button class="modal-btn cancel" id="confirm-cancel">やめる</button>
+        <button class="modal-btn ok" id="confirm-ok">OK</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ゲームスクリプト -->
   <script src="app.js"></script>
