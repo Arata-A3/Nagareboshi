@@ -756,11 +756,30 @@ function handleDrone(deltaTime) {
 
 // --- 8. アップグレード・星座・プレステージ処理 (UI/システム連携) ---
 
-// アップグレードのコスト計算
-function getTechCost(id) {
-  const level = state.tech[id];
-  const info = TECH_INFO[id];
-  return Math.round(info.baseCost * Math.pow(info.costMult, level));
+// まとめ買いの単位（1 / 10 / "max"）
+let buyAmount = 1;
+
+// まとめ買いの購入数と合計コストを計算
+// amount が "max" のときは所持星屑で買える最大数（1つも買えない場合は1つ分のコストを返す）
+// maxLevel があればそれを超えない
+function getBulkPurchase(info, level, amount = buyAmount) {
+  const remaining = info.maxLevel !== undefined ? Math.max(0, info.maxLevel - level) : Infinity;
+  const unitCost = (lv) => Math.round(info.baseCost * Math.pow(info.costMult, lv));
+
+  let count = 0;
+  let cost = 0;
+  while (count < remaining) {
+    if (amount !== "max" && count >= amount) break;
+    const next = unitCost(level + count);
+    if (amount === "max" && cost + next > state.stardust) break;
+    cost += next;
+    count++;
+  }
+
+  if (amount === "max" && count === 0 && remaining > 0) {
+    return { count: 1, cost: unitCost(level) };
+  }
+  return { count, cost };
 }
 
 // 技術が最大レベルに達しているか（maxLevel 未設定は上限なし）
@@ -769,21 +788,22 @@ function isTechMaxed(id) {
   return max !== undefined && state.tech[id] >= max;
 }
 
-function getEquipCost(id) {
-  const level = state.equip[id];
-  const info = EQUIP_INFO[id];
-  return Math.round(info.baseCost * Math.pow(info.costMult, level));
+// 購入したカードを一瞬光らせる（トーストの代わりの購入フィードバック）
+function flashCard(card) {
+  card.classList.remove("purchased");
+  void card.offsetWidth; // アニメーションを再始動させる
+  card.classList.add("purchased");
 }
 
 // 技術購入
 function buyTech(id) {
   if (isTechMaxed(id)) return;
-  const cost = getTechCost(id);
-  if (state.stardust >= cost) {
+  const { count, cost } = getBulkPurchase(TECH_INFO[id], state.tech[id]);
+  if (count > 0 && state.stardust >= cost) {
     state.stardust -= cost;
-    state.tech[id]++;
+    state.tech[id] += count;
     sound.playBuy();
-    showToast(`${TECH_INFO[id].name} を強化しました！`);
+    flashCard(techCards[id].card);
     updateUI();
     saveGame();
   }
@@ -791,12 +811,12 @@ function buyTech(id) {
 
 // 設備購入
 function buyEquip(id) {
-  const cost = getEquipCost(id);
-  if (state.stardust >= cost) {
+  const { count, cost } = getBulkPurchase(EQUIP_INFO[id], state.equip[id]);
+  if (count > 0 && state.stardust >= cost) {
     state.stardust -= cost;
-    state.equip[id]++;
+    state.equip[id] += count;
     sound.playBuy();
-    showToast(`${EQUIP_INFO[id].name} を導入しました！`);
+    flashCard(equipCards[id].card);
     updateUI();
     saveGame();
   }
@@ -852,11 +872,19 @@ function getPrestigeGain() {
 }
 
 // プレステージ実行
-function performPrestige() {
+async function performPrestige() {
+  if (getPrestigeGain() <= 0) return;
+
+  const ok = await showConfirm({
+    icon: "💥",
+    title: "超新星爆発を起こしますか？",
+    message: "集めた星屑・観測技術・設備はすべてリセットされますが、流星の破片を獲得し、今後より高効率でスタートできます。",
+    okText: `爆発させる (破片 +${getPrestigeGain()})`
+  });
+
+  // 確認中も星屑は増え続けるため、獲得数は確定時点で計算し直す
   const gain = getPrestigeGain();
-  if (gain <= 0) return;
-  
-  if (confirm("超新星爆発を起こしますか？\n集めた星屑、観測技術、設備はすべてリセットされますが、流星の破片を獲得し、今後より高効率でスタートできます。")) {
+  if (ok && gain > 0) {
     sound.playPrestige();
     
     // 破片の追加
@@ -900,6 +928,56 @@ function showToast(text) {
   }, 3000);
 }
 
+// 確認ダイアログ（ブラウザ標準の confirm の代わり）。OKなら true で解決する
+const confirmModal = document.getElementById("confirm-modal");
+let confirmResolve = null;
+
+function showConfirm({ icon = "✦", title, message, okText = "OK", cancelText = "やめる", danger = false }) {
+  document.getElementById("confirm-icon").textContent = icon;
+  document.getElementById("confirm-title").textContent = title;
+  document.getElementById("confirm-message").textContent = message;
+  const okBtn = document.getElementById("confirm-ok");
+  okBtn.textContent = okText;
+  okBtn.classList.toggle("danger", danger);
+  document.getElementById("confirm-cancel").textContent = cancelText;
+
+  confirmModal.classList.add("show");
+  document.getElementById("confirm-cancel").focus();
+
+  return new Promise(resolve => {
+    confirmResolve = resolve;
+  });
+}
+
+function closeConfirm(result) {
+  if (!confirmResolve) return;
+  confirmModal.classList.remove("show");
+  confirmResolve(result);
+  confirmResolve = null;
+}
+
+document.getElementById("confirm-ok").addEventListener("click", () => closeConfirm(true));
+document.getElementById("confirm-cancel").addEventListener("click", () => closeConfirm(false));
+// 背景（ダイアログの外側）クリックやEscキーでキャンセル
+confirmModal.addEventListener("click", (e) => {
+  if (e.target === confirmModal) closeConfirm(false);
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeConfirm(false);
+});
+
+// まとめ買い切り替えボタン（技術強化・観測設備の両タブで共通の設定）
+document.querySelectorAll(".buy-amount-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const value = btn.dataset.amount;
+    buyAmount = value === "max" ? "max" : Number(value);
+    document.querySelectorAll(".buy-amount-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.amount === value);
+    });
+    updateUI();
+  });
+});
+
 // タブの切り替え処理
 const tabButtons = document.querySelectorAll(".tab-btn");
 const tabPanes = document.querySelectorAll(".tab-pane");
@@ -941,8 +1019,15 @@ soundToggle.addEventListener("change", (e) => {
 
 // データ初期化
 const resetBtn = document.getElementById("reset-game-btn");
-resetBtn.addEventListener("click", () => {
-  if (confirm("本当に全ての観測データをリセットしますか？\n星座の解放状況や流星の破片も含め、完全に最初からになります。")) {
+resetBtn.addEventListener("click", async () => {
+  const ok = await showConfirm({
+    icon: "⚠️",
+    title: "観測データを消去しますか？",
+    message: "星座の復元状況や流星の破片も含め、完全に最初からになります。この操作は取り消せません。",
+    okText: "消去する",
+    danger: true
+  });
+  if (ok) {
     state = JSON.parse(JSON.stringify(INITIAL_STATE));
     localStorage.removeItem("nagareboshi_idle_save");
     showToast("データを完全に初期化しました。");
@@ -1005,20 +1090,22 @@ function createUpgradeCard(container, info, onClick) {
     level: card.querySelector(".upgrade-level"),
     effect: card.querySelector(".upgrade-effect"),
     costBtn: card.querySelector(".upgrade-cost-btn"),
+    costLabel: card.querySelector(".cost-label"),
     cost: card.querySelector(".cost-val")
   };
 }
 
-// カードの表示内容を更新（isMax: 最大レベル到達で購入不可）
-function updateUpgradeCard(refs, levelText, effectText, cost, isMax = false) {
-  const canAfford = !isMax && state.stardust >= cost;
+// カードの表示内容を更新（purchase: まとめ買いの {count, cost}、isMax: 最大レベル到達で購入不可）
+function updateUpgradeCard(refs, levelText, effectText, purchase, isMax = false) {
+  const canAfford = !isMax && state.stardust >= purchase.cost;
   refs.card.classList.toggle("disabled", !canAfford && !isMax);
   refs.card.classList.toggle("maxed", isMax);
   refs.costBtn.classList.toggle("maxed", isMax);
   refs.cost.classList.toggle("cant-afford", !canAfford && !isMax);
   setText(refs.level, levelText);
   setText(refs.effect, effectText);
-  setText(refs.cost, isMax ? "MAX" : formatNumber(cost));
+  setText(refs.costLabel, purchase.count > 1 ? `必要星屑 ×${purchase.count}` : "必要星屑");
+  setText(refs.cost, isMax ? "MAX" : formatNumber(purchase.cost));
 }
 
 // 技術強化リストの更新
@@ -1033,7 +1120,7 @@ function renderTechList() {
     const level = state.tech[id];
     const isMax = isTechMaxed(id);
     const levelText = isMax ? `Lv.${level} (MAX)` : `Lv.${level}`;
-    updateUpgradeCard(techCards[id], levelText, info.getEffect(level), getTechCost(id), isMax);
+    updateUpgradeCard(techCards[id], levelText, info.getEffect(level), getBulkPurchase(info, level), isMax);
   });
 }
 
@@ -1049,7 +1136,7 @@ function renderEquipList() {
     }
     const level = state.equip[id];
     const effectText = `自動収集: +${formatNumber(info.sps * spsMult)}/秒 (合計: +${formatNumber(level * info.sps * spsMult)}/秒)`;
-    updateUpgradeCard(equipCards[id], `保有数: ${level}`, effectText, getEquipCost(id));
+    updateUpgradeCard(equipCards[id], `保有数: ${level}`, effectText, getBulkPurchase(info, level));
   });
 }
 
