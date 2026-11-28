@@ -12,13 +12,13 @@
   --color-shard: #00ffff;
   --accent-color: #7f5af0;
   --accent-glow: rgba(127, 90, 240, 0.5);
-  
+
   /* レアリティカラー */
   --rarity-common: #ffffff;
   --rarity-rare: #3b82f6;
   --rarity-epic: #eab308;
   --rarity-legendary: #ec4899;
-  
+
   --font-main: 'Outfit', 'Noto Sans JP', sans-serif;
   --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -1042,12 +1042,12 @@ input:checked + .slider:before {
     bottom: 20px;
     height: 480px;
   }
-  
+
   #restore-ui-btn {
     right: 20px;
     bottom: 20px;
   }
-  
+
   .constellation-grid {
     grid-template-columns: 1fr;
   }
@@ -1060,4 +1060,68 @@ input:checked + .slider:before {
     transform: translateX(-50%);
     padding: 6px 14px;
   }
+}
+
+/* 版の表示（左下の隅） */
+.version-btn {
+  position: fixed;
+  left: max(10px, env(safe-area-inset-left));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 20;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  opacity: 0.6;
+  font-family: var(--font-main);
+  font-size: 0.72rem;
+  padding: 6px 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.version-btn:hover {
+  opacity: 1;
+  color: var(--text-primary);
+}
+
+/* 変更の記録 */
+.modal.changelog {
+  max-width: 460px;
+  text-align: left;
+}
+
+.modal.changelog .modal-title {
+  text-align: center;
+}
+
+.changelog-list {
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  margin-bottom: 16px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.changelog-entry + .changelog-entry {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.changelog-head {
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.changelog-date {
+  margin-left: 10px;
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.changelog-entry ul {
+  padding-left: 1.2em;
 }
