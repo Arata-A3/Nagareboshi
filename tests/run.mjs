@@ -159,6 +159,30 @@ test('データ初期化で自分のキーだけ消え、書き戻されない',
   assert(r.s === 0 && r.other === 'keep', JSON.stringify(r));
 });
 
+test('流星群までの残り時間と開催中の残りがリロードで保たれる', async () => {
+  await open({ save: JSON.stringify({ showerCountdown: 12345, showerRemaining: 0 }) });
+  const a = await evaluate(`return showerCountdown;`);
+  assert(a > 11000 && a <= 12345, '残り時間 ' + a);
+  await open({ save: JSON.stringify({ showerCountdown: 0, showerRemaining: 20000 }) });
+  const b = await evaluate(`return { active: isMeteorShowerActive(), rem: showerRemaining, badge: document.getElementById('meteor-badge').classList.contains('show') };`);
+  assert(b.active && b.rem > 18000 && b.rem <= 20000 && b.badge, JSON.stringify(b));
+});
+
+for (const [w, h] of [[390, 844], [360, 640], [667, 375]]) {
+  test(`スマホ ${w}x${h}: 星座がパネルとヘッダーに隠れず、横にはみ出さない`, async () => {
+    await open({ width: w, height: h, mobile: true });
+    const r = await evaluate(`
+      sky = { ...skyTarget };
+      const panel = document.getElementById('control-panel').getBoundingClientRect();
+      const header = document.querySelector('header').getBoundingClientRect();
+      const pts = Object.values(CONSTELLATIONS_INFO).flatMap(c => c.stars.map(skyPoint));
+      const covered = pts.filter(p => (p.x > panel.left && p.x < panel.right && p.y > panel.top && p.y < panel.bottom) || p.y < header.bottom - 4 || p.x < 0 || p.x > innerWidth);
+      return { covered: covered.length, scrollW: document.documentElement.scrollWidth, w: innerWidth };`);
+    assert(r.covered === 0, '隠れる星 ' + r.covered);
+    assert(r.scrollW <= r.w, '横にはみ出す ' + JSON.stringify(r));
+  });
+}
+
 // --- 実行 ---
 const SAVE_VERSION_EXPECTED = Number((readFileSync(join(ROOT, 'app.js'), 'utf8').match(/const SAVE_VERSION = (\d+)/) || [])[1]);
 let failed = 0;

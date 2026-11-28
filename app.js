@@ -4,7 +4,7 @@
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.7";
+const APP_VERSION = "1.8";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
@@ -16,6 +16,9 @@ const INITIAL_STATE = {
   totalStardust: 0,
   shards: 0,
   totalShardsEarned: 0, // これまでに獲得した破片の累計（生産ボーナスの計算用。使っても減らない）
+  // 流星群のタイマー（ミリ秒）。読み込み直しても最初からにならないように保存する
+  showerCountdown: -1, // 次の流星群まで（-1 は未設定）
+  showerRemaining: 0,  // 開催中の残り
   soundEnabled: true,
 
   // 技術強化のレベル
@@ -433,6 +436,25 @@ function getConstellationMultiplier(type) {
   return mult;
 }
 
+// --- 2.5 SVG アイコン ---
+// 形はここにまとめる（viewBox 0 0 24 24、線は文字色 currentColor）
+const ICON_PATHS = {
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M8 13h8M8 16h5"/>'
+};
+
+function icon(name, extraClass = "") {
+  return `<svg class="icon ${extraClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
+}
+
+// HTML の <span data-icon="名前"> に中身を入れる
+function fillIcons(root = document) {
+  root.querySelectorAll("[data-icon]").forEach(el => {
+    if (!el.firstChild) el.innerHTML = icon(el.dataset.icon);
+  });
+}
+fillIcons();
+
 // --- 3. 効果音マネージャー (Web Audio API: 完全無料、オフライン動作) ---
 class SoundManager {
   constructor() {
@@ -536,18 +558,29 @@ let shootingStars = [];   // 現在流れている流れ星
 let particles = [];       // クリック時の飛び散る火花
 let floatingTexts = [];   // 獲得星屑のふわふわテキスト
 
-// Canvasのリサイズ対応
-function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+// 画面の大きさ（CSS ピクセル）。描画はこの座標で行い、canvas 自体は端末の画素数で持つ
+let viewW = window.innerWidth;
+let viewH = window.innerHeight;
 
-  // 背景の星々の再初期化（画面サイズに応じた数）
+// Canvasのリサイズ対応（高解像度の画面でもくっきり描けるよう devicePixelRatio を掛ける）
+function resizeCanvas() {
+  const prevW = viewW;
+  const prevH = viewH;
+  viewW = window.innerWidth;
+  viewH = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // 画面の大きさが変わったら、背景の星を作り直す（広げたときに星のない所ができないように）
+  if (stars.length > 0 && (prevW !== viewW || prevH !== viewH)) stars = [];
   if (stars.length === 0) {
-    const count = Math.floor((canvas.width * canvas.height) / 4000);
+    const count = Math.floor((viewW * viewH) / 4000);
     for (let i = 0; i < count; i++) {
       stars.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
+        x: Math.random() * viewW,
+        y: Math.random() * viewH,
         size: Math.random() * 1.5 + 0.5,
         baseAlpha: Math.random() * 0.7 + 0.3,
         alpha: 0,
@@ -557,8 +590,47 @@ function resizeCanvas() {
     }
   }
 }
-window.addEventListener("resize", resizeCanvas);
+window.addEventListener("resize", () => {
+  resizeCanvas();
+  updateSkyTarget();
+});
 resizeCanvas();
+
+// --- 星座と流れ星を描く「見えている夜空」の範囲 ---
+// スマホではパネルが画面の大部分を覆うので、パネルに隠れていない所に星座を描く。
+// パネルの開け閉めで急に動かないよう、毎フレーム少しずつ目標の範囲へ近づける
+let sky = { x: 0, y: 0, w: viewW, h: viewH };
+let skyTarget = { ...sky };
+
+function updateSkyTarget() {
+  const panel = document.getElementById("control-panel");
+  const header = document.querySelector("header");
+  skyTarget = { x: 0, y: 0, w: viewW, h: viewH };
+  if (!panel || !header || panel.classList.contains("hidden")) return;
+  // 開け閉めの途中は transform で動いているので、transform の影響を受けない offset で測る
+  const pr = { left: panel.offsetLeft, top: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight };
+  const top = Math.min(header.getBoundingClientRect().bottom, viewH * 0.3);
+  if (pr.width >= viewW * 0.8) {
+    // パネルが下いっぱい（スマホ縦）: ヘッダーとパネルの間
+    skyTarget = { x: 0, y: top, w: viewW, h: Math.max(120, pr.top - top) };
+  } else if (pr.height >= viewH * 0.8) {
+    // パネルが右いっぱい（スマホ横）: パネルの左側
+    skyTarget = { x: 0, y: top, w: Math.max(160, pr.left), h: viewH - top };
+  }
+}
+
+function stepSky(f) {
+  const k = 1 - Math.pow(0.85, f);
+  ["x", "y", "w", "h"].forEach(key => {
+    sky[key] += (skyTarget[key] - sky[key]) * k;
+    if (Math.abs(skyTarget[key] - sky[key]) < 0.5) sky[key] = skyTarget[key];
+  });
+}
+
+// 星座の相対座標（0〜1）を画面の座標にする
+function skyPoint(star) {
+  return { x: sky.x + star.x * sky.w, y: sky.y + star.y * sky.h };
+}
 
 // --- パーティクルクラス (エフェクト用) ---
 class Particle {
@@ -634,13 +706,15 @@ class ShootingStar {
     const startFromLeft = Math.random() > 0.5;
     this.size = Math.random() * 2 + 1.5;
 
+    // 見えている夜空の上の方から流す（スマホ縦ではパネルの上の範囲）
+    const startY = skyTarget.y + Math.random() * (skyTarget.h * 0.45);
     if (startFromLeft) {
-      this.x = -50 - Math.random() * 100;
-      this.y = Math.random() * (canvas.height * 0.4);
+      this.x = skyTarget.x - 50 - Math.random() * 100;
+      this.y = startY;
       this.angle = Math.PI / 6 + (Math.random() * Math.PI / 12); // 30度付近
     } else {
-      this.x = canvas.width + 50 + Math.random() * 100;
-      this.y = Math.random() * (canvas.height * 0.4);
+      this.x = skyTarget.x + skyTarget.w + 50 + Math.random() * 100;
+      this.y = startY;
       this.angle = Math.PI * 5/6 - (Math.random() * Math.PI / 12); // 150度付近
     }
 
@@ -696,9 +770,9 @@ class ShootingStar {
 
   // 画面外へ抜けたかどうか
   isOffscreen() {
-    return (this.vx > 0 && this.x > canvas.width + 100) ||
+    return (this.vx > 0 && this.x > viewW + 100) ||
            (this.vx < 0 && this.x < -100) ||
-           this.y > canvas.height + 100;
+           this.y > viewH + 100;
   }
 
   // f: 60fps の 1 フレームを 1 とした経過時間
@@ -757,9 +831,10 @@ class ShootingStar {
   }
 
   // クリック判定
-  checkClick(cx, cy) {
+  // extra: 指で触るときは少し広く取る
+  checkClick(cx, cy, extra = 0) {
     const dist = Math.hypot(this.x - cx, this.y - cy);
-    return dist <= this.clickRadius;
+    return dist <= this.clickRadius + extra;
   }
 }
 
@@ -877,6 +952,9 @@ function harvestStar(star, x, y) {
   saveGame();
 }
 
+// 指で触るときに当たり判定を広げる量（ピクセル）
+const TOUCH_EXTRA_RADIUS = 14;
+
 // 画面全体のクリック/タップ検知
 // click ではなく pointerdown で受ける（タップの反応が遅れず、動いている星に当てやすい）
 window.addEventListener("pointerdown", (e) => {
@@ -892,7 +970,7 @@ window.addEventListener("pointerdown", (e) => {
   let hit = false;
   for (let i = shootingStars.length - 1; i >= 0; i--) {
     const star = shootingStars[i];
-    if (star.checkClick(cx, cy)) {
+    if (star.checkClick(cx, cy, e.pointerType === "touch" ? TOUCH_EXTRA_RADIUS : 0)) {
       harvestStar(star, cx, cy);
       hit = true;
       break; // 1回で1つの流れ星だけを捕獲
@@ -932,9 +1010,12 @@ function isMeteorShowerActive() {
   return showerRemaining > 0;
 }
 
-function startMeteorShower() {
-  showerRemaining = METEOR_SHOWER.duration;
+// resumeMs: 読み込み直したときに、開催中だった流星群を続きから再開する（演出とレジェンダリーは出さない）
+function startMeteorShower(resumeMs = 0) {
+  showerRemaining = resumeMs > 0 ? resumeMs : METEOR_SHOWER.duration;
   showerLastSec = -1;
+  document.getElementById("meteor-badge").classList.add("show");
+  if (resumeMs > 0) return;
   sound.playMeteorShower();
 
   // 画面フラッシュ＋中央の大きなタイトル
@@ -950,8 +1031,6 @@ function startMeteorShower() {
   shootingStars.push(new ShootingStar("legendary"));
   // すぐに次々と流れ始めるようスポナーを満タンにする
   spawnTimer = Infinity;
-
-  document.getElementById("meteor-badge").classList.add("show");
 }
 
 function endMeteorShower() {
@@ -995,23 +1074,23 @@ function drawMeteorShowerGlow() {
   ctx.save();
   // 上空からの大きな光
   const g1 = ctx.createRadialGradient(
-    canvas.width * 0.5, -canvas.height * 0.1, 0,
-    canvas.width * 0.5, -canvas.height * 0.1, canvas.height * 1.1
+    viewW * 0.5, -viewH * 0.1, 0,
+    viewW * 0.5, -viewH * 0.1, viewH * 1.1
   );
   g1.addColorStop(0, `hsla(${showerHue}, 90%, 65%, ${0.35 * a})`);
   g1.addColorStop(0.5, `hsla(${(showerHue + 60) % 360}, 90%, 55%, ${0.12 * a})`);
   g1.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, viewW, viewH);
 
   // 横に流れるオーロラの帯
-  const bandY = canvas.height * (0.25 + 0.05 * Math.sin(performance.now() / 1500));
+  const bandY = viewH * (0.25 + 0.05 * Math.sin(performance.now() / 1500));
   const g2 = ctx.createLinearGradient(0, bandY - 120, 0, bandY + 120);
   g2.addColorStop(0, "rgba(0, 0, 0, 0)");
   g2.addColorStop(0.5, `hsla(${(showerHue + 120) % 360}, 100%, 60%, ${0.12 * a})`);
   g2.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = g2;
-  ctx.fillRect(0, bandY - 120, canvas.width, 240);
+  ctx.fillRect(0, bandY - 120, viewW, 240);
   ctx.restore();
 }
 
@@ -1181,8 +1260,7 @@ function triggerConstellationRestore(id) {
   // その星座の各星の位置に華やかなエフェクトを発生させる
   const color = info.color || "#ffd700";
   info.stars.forEach(star => {
-    const px = star.x * canvas.width;
-    const py = star.y * canvas.height;
+    const { x: px, y: py } = skyPoint(star);
     for (let i = 0; i < 15; i++) {
       particles.push(new Particle(px, py, color));
     }
@@ -1235,8 +1313,8 @@ async function performPrestige() {
     // プレステージ特別エフェクト（画面全体に白いフラッシュと大量のパーティクル）
     for (let i = 0; i < 150; i++) {
       particles.push(new Particle(
-        Math.random() * canvas.width,
-        Math.random() * canvas.height,
+        Math.random() * viewW,
+        Math.random() * viewH,
         Math.random() > 0.5 ? "#00ffff" : "#ffffff"
       ));
     }
@@ -1338,11 +1416,13 @@ const restoreUiBtn = document.getElementById("restore-ui-btn");
 viewModeBtn.addEventListener("click", () => {
   controlPanel.classList.add("hidden");
   restoreUiBtn.classList.add("show");
+  updateSkyTarget();
 });
 
 restoreUiBtn.addEventListener("click", () => {
   controlPanel.classList.remove("hidden");
   restoreUiBtn.classList.remove("show");
+  updateSkyTarget();
 });
 
 // 音声切り替え
@@ -1679,8 +1759,10 @@ function gameLoop(timestamp) {
     }
   }
 
+  stepSky(f);
+
   // --- B. 描画処理 (Draw) ---
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, viewW, viewH);
 
   // 0. 流星群の開催中は夜空をうっすら明るくする
   drawMeteorShowerGlow();
@@ -1700,7 +1782,8 @@ function gameLoop(timestamp) {
     ctx.restore();
   });
 
-  // 2. 解放済み星座の描画
+  // 2. 解放済み星座の描画（狭い夜空では星を小さく）
+  const constStarRadius = Math.max(2.2, Math.min(4, Math.min(sky.w, sky.h) / 110));
   Object.keys(CONSTELLATIONS_INFO).forEach(id => {
     if (!state.constellations[id]) return;
 
@@ -1716,9 +1799,11 @@ function gameLoop(timestamp) {
     info.lines.forEach(pair => {
       const s1 = info.stars[pair[0]];
       const s2 = info.stars[pair[1]];
+      const p1 = skyPoint(s1);
+      const p2 = skyPoint(s2);
       ctx.beginPath();
-      ctx.moveTo(s1.x * canvas.width, s1.y * canvas.height);
-      ctx.lineTo(s2.x * canvas.width, s2.y * canvas.height);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     });
 
@@ -1729,7 +1814,8 @@ function gameLoop(timestamp) {
       ctx.shadowColor = starColor;
       ctx.shadowBlur = 10;
       ctx.beginPath();
-      ctx.arc(star.x * canvas.width, star.y * canvas.height, 4, 0, Math.PI * 2);
+      const p = skyPoint(star);
+      ctx.arc(p.x, p.y, constStarRadius, 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.restore();
@@ -1755,6 +1841,8 @@ let resetting = false;
 
 function saveGame() {
   if (resetting) return;
+  state.showerCountdown = Math.round(showerCountdown);
+  state.showerRemaining = Math.round(showerRemaining);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(state));
   } catch (e) {
@@ -1769,6 +1857,8 @@ function sanitizeNumber(value, fallback = 0) {
 }
 
 function sanitizeState() {
+  state.showerCountdown = Number.isFinite(Number(state.showerCountdown)) ? Number(state.showerCountdown) : -1;
+  state.showerRemaining = Math.min(METEOR_SHOWER.duration, sanitizeNumber(state.showerRemaining));
   ["stardust", "totalStardust", "shards", "totalShardsEarned"].forEach(key => {
     state[key] = sanitizeNumber(state[key]);
   });
@@ -1894,5 +1984,13 @@ window.addEventListener("keydown", (e) => {
 
 // --- 12. ゲームの起動 ---
 loadGame();
+// 保存してあった流星群のタイマーを戻す
+if (state.showerRemaining > 0) {
+  startMeteorShower(state.showerRemaining);
+} else if (state.showerCountdown >= 0) {
+  showerCountdown = Math.min(state.showerCountdown, METEOR_SHOWER.maxInterval);
+}
+updateSkyTarget();
+sky = { ...skyTarget };
 updateUI();
 requestAnimationFrame(gameLoop);

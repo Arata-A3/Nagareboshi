@@ -2,9 +2,10 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#030310">
   <title>星屑の観測者 - Nagareboshi Idle</title>
-  <link rel="stylesheet" href="style.css?v=1.7">
+  <link rel="stylesheet" href="style.css?v=1.8">
 </head>
 <body>
   <!-- 背景天体キャンバス -->
@@ -42,8 +43,8 @@
       </div>
 
       <!-- UI表示/非表示の切り替え -->
-      <button id="view-mode-btn" class="interactive">
-        <span>👁️</span> 観測モードにする
+      <button id="view-mode-btn" class="interactive" type="button" aria-label="観測モードにする（パネルを隠す）">
+        <span data-icon="eye"></span><span class="btn-label">観測モードにする</span>
       </button>
     </header>
 
@@ -157,13 +158,13 @@
     </div>
 
     <!-- UI復元ボタン (UI非表示中に表示) -->
-    <button id="restore-ui-btn" class="interactive">
-      🌌 観測パネルを開く
+    <button id="restore-ui-btn" class="interactive" type="button">
+      <span data-icon="panel"></span>観測パネルを開く
     </button>
   </div>
 
   <!-- 版の表示（押すと変更の記録） -->
-  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.7</button>
+  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.8</button>
 
   <!-- 変更の記録 -->
   <div id="changelog-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
@@ -200,6 +201,6 @@
   </div>
 
   <!-- ゲームスクリプト -->
-  <script src="app.js?v=1.7"></script>
+  <script src="app.js?v=1.8"></script>
 </body>
 </html>
