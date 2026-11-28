@@ -1,4 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Outfit:wght@300;400;600;800&display=swap');
+/* 数字・英字のフォント（Outfit, SIL OFL 1.1）は同梱。日本語は端末のフォントを使う */
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url('fonts/Outfit-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 /* デザインシステム・カスタム変数 */
 :root {
@@ -19,7 +27,8 @@
   --rarity-epic: #eab308;
   --rarity-legendary: #ec4899;
 
-  --font-main: 'Outfit', 'Noto Sans JP', sans-serif;
+  --font-main: 'Outfit', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif;
+  --panel-h: 520px;
   --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -39,8 +48,25 @@ body {
   color: var(--text-primary);
   overflow: hidden;
   height: 100vh;
-  width: 100vw;
+  height: 100dvh;
+  width: 100%;
   position: relative;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  overflow-x: clip;
+  overscroll-behavior: none;
+}
+
+/* 夜空のタップでスクロールや拡大が起きないように */
+#space-canvas, header {
+  touch-action: none;
+}
+
+button, .upgrade-card, .constellation-card {
+  touch-action: manipulation;
 }
 
 /* 背景Canvas */
@@ -71,7 +97,7 @@ body {
 
 /* ヘッダー・リソース表示 */
 header {
-  padding: 20px;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 20px max(20px, env(safe-area-inset-left));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -151,10 +177,11 @@ header {
 /* メインUIパネル（コントロールパネル） */
 #control-panel {
   position: absolute;
-  bottom: 30px;
-  right: 30px;
+  bottom: max(30px, env(safe-area-inset-bottom));
+  right: max(30px, env(safe-area-inset-right));
   width: 480px;
-  height: 520px;
+  height: var(--panel-h);
+  max-height: calc(100dvh - 130px);
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: 24px;
@@ -177,8 +204,11 @@ header {
 /* ミニ復活ボタン（UI非表示のとき用） */
 #restore-ui-btn {
   position: absolute;
-  bottom: 30px;
-  right: 30px;
+  bottom: max(30px, env(safe-area-inset-bottom));
+  right: max(30px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
   background: var(--panel-bg);
   border: 1px solid rgba(255, 255, 255, 0.1);
   padding: 14px 24px;
@@ -1034,34 +1064,6 @@ input:checked + .slider:before {
   to { background-position: 200% center; }
 }
 
-/* レスポンシブ対応 */
-@media (max-width: 768px) {
-  #control-panel {
-    width: calc(100vw - 40px);
-    right: 20px;
-    bottom: 20px;
-    height: 480px;
-  }
-
-  #restore-ui-btn {
-    right: 20px;
-    bottom: 20px;
-  }
-
-  .constellation-grid {
-    grid-template-columns: 1fr;
-  }
-
-  /* 狭い画面ではヘッダーからはみ出さないよう、流星群バッジをヘッダーの下に出す */
-  .meteor-badge {
-    position: fixed;
-    top: 96px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 6px 14px;
-  }
-}
-
 /* 版の表示（左下の隅） */
 .version-btn {
   position: fixed;
@@ -1124,4 +1126,270 @@ input:checked + .slider:before {
 
 .changelog-entry ul {
   padding-left: 1.2em;
+}
+
+/* SVG アイコン（文字と並べる） */
+.icon {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
+  flex-shrink: 0;
+}
+
+/* ===== レスポンシブ対応（基本の指定より後ろに置く） ===== */
+
+/* スマホ縦・タブレット縦: 夜空を上、パネルを下に */
+@media (max-width: 768px) {
+  :root {
+    --panel-h: min(52dvh, 520px);
+  }
+
+  header {
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .resource-display {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .resource-group {
+    padding: 6px 10px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .resource-icon {
+    font-size: 1.1rem;
+  }
+
+  .resource-value {
+    font-size: 1.05rem;
+  }
+
+  .resource-sub {
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  #view-mode-btn {
+    padding: 9px 11px;
+    flex-shrink: 0;
+  }
+
+  #view-mode-btn .btn-label {
+    display: none;
+  }
+
+  #control-panel {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: none;
+    border-radius: 18px;
+  }
+
+  #restore-ui-btn {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 12px 18px;
+  }
+
+  .tab-btn {
+    padding: 12px 0;
+    font-size: 0.76rem;
+  }
+
+  .panel-content {
+    padding: 12px;
+  }
+
+  .upgrade-list {
+    gap: 8px;
+  }
+
+  .upgrade-card {
+    padding: 10px 12px;
+    border-radius: 14px;
+  }
+
+  .upgrade-card:hover {
+    transform: none;
+  }
+
+  .upgrade-icon {
+    width: 36px;
+    height: 36px;
+    margin-right: 10px;
+    font-size: 1.1rem;
+  }
+
+  .upgrade-name {
+    font-size: 0.88rem;
+  }
+
+  .upgrade-desc,
+  .upgrade-effect {
+    font-size: 0.7rem;
+  }
+
+  .upgrade-cost-btn {
+    min-width: 70px;
+    margin-left: 6px;
+  }
+
+  .constellation-grid {
+    gap: 8px;
+  }
+
+  .constellation-card {
+    padding: 12px 8px;
+    border-radius: 14px;
+  }
+
+  .constellation-card:hover {
+    transform: none;
+  }
+
+  .const-star-icon {
+    font-size: 1.7rem;
+    margin-bottom: 6px;
+  }
+
+  .const-name {
+    font-size: 0.82rem;
+  }
+
+  .const-bonus {
+    font-size: 0.7rem;
+    margin-bottom: 8px;
+  }
+
+  /* 版の表示はパネルの上に置く（パネルの角と重ならないように） */
+  .version-btn {
+    bottom: calc(var(--panel-h) + max(8px, env(safe-area-inset-bottom)) + 4px);
+  }
+
+  /* 流星群バッジはヘッダーの下に出す */
+  .meteor-badge {
+    position: fixed;
+    top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 14px;
+  }
+
+  .toast {
+    top: calc(max(10px, env(safe-area-inset-top)) + 56px);
+    width: max-content;
+    max-width: calc(100% - 24px);
+    text-align: center;
+    font-size: 0.82rem;
+    padding: 10px 16px;
+  }
+}
+
+/* とても狭い画面 */
+@media (max-width: 380px) {
+  .resource-group {
+    padding: 5px 8px;
+  }
+
+  .resource-icon {
+    display: none;
+  }
+
+  .tab-btn {
+    font-size: 0.7rem;
+  }
+
+  .upgrade-desc {
+    display: none;
+  }
+}
+
+/* スマホ横向き: 夜空を左、パネルを右に */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --panel-h: auto;
+    --panel-w: min(48vw, 420px);
+  }
+
+  header {
+    padding: max(8px, env(safe-area-inset-top)) calc(var(--panel-w) + 16px + env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    align-items: flex-start;
+  }
+
+  .resource-display {
+    flex-wrap: wrap;
+  }
+
+  #view-mode-btn {
+    padding: 8px 10px;
+  }
+
+  #view-mode-btn .btn-label {
+    display: none;
+  }
+
+  #control-panel {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: auto;
+    right: max(8px, env(safe-area-inset-right));
+    width: var(--panel-w);
+    height: auto;
+  }
+
+  #control-panel.hidden {
+    transform: translateX(120%) scale(0.95);
+  }
+
+  .version-btn {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  .constellation-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .meteor-badge {
+    position: static;
+    transform: none;
+  }
+
+  .toast {
+    left: calc((100% - var(--panel-w) - 16px) / 2);
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(60px);
+    max-width: calc(100% - var(--panel-w) - 40px);
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* 動きを減らす設定の端末では、点滅や揺れを止める */
+@media (prefers-reduced-motion: reduce) {
+  .meteor-badge,
+  .meteor-banner-title {
+    animation: none;
+  }
+
+  .meteor-flash.show {
+    animation: none;
+  }
+
+  .tab-pane.active {
+    animation: none;
+  }
+
+  .upgrade-card.purchased {
+    animation: none;
+  }
 }
