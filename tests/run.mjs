@@ -191,6 +191,69 @@ for (const [w, h] of [[390, 844], [360, 640], [667, 375]]) {
   });
 }
 
+test('タブを切り替えると、選んだタブだけが選ばれた見た目になる', async () => {
+  await open();
+  const r = await evaluate(`
+    document.querySelector('[data-tab="record-tab"]').click();
+    await new Promise(r => setTimeout(r, 600));
+    return [...document.querySelectorAll('.tab-btn')].map(b => ({ tab: b.dataset.tab, active: b.classList.contains('active'), color: getComputedStyle(b).color, line: getComputedStyle(b, '::after').transform }));`);
+  const active = r.filter(t => t.active).map(t => t.tab);
+  assert(active.length === 1 && active[0] === 'record-tab', JSON.stringify(r));
+  const lit = r.filter(t => t.line !== 'matrix(0, 0, 0, 1, 0, 0)').map(t => t.tab);
+  assert(lit.length === 1 && lit[0] === 'record-tab', '下線: ' + JSON.stringify(r));
+});
+
+test('破片の工房: 破片で買え、効果が倍率に入り、上限で止まる', async () => {
+  await open({ save: JSON.stringify({ shards: 5000, totalShardsEarned: 0 }) });
+  const r = await evaluate(`
+    const before = getClickMultiplier();
+    shopCards.craft.card.click();
+    const after = getClickMultiplier();
+    const shardsLeft = state.shards;
+    for (let i = 0; i < 20; i++) buyShop('drone2');
+    return { before, after, shardsLeft, craft: state.shop.craft, drone2: state.shop.drone2, interval: getShopEffect('drone2'), label: shopCards.drone2.cost.textContent };`);
+  assert(r.craft === 1 && Math.abs(r.after / r.before - 1.5) < 1e-9, JSON.stringify(r));
+  assert(r.shardsLeft === 4995, JSON.stringify(r));
+  assert(r.drone2 === 4 && r.interval === 1000 && r.label === 'MAX', JSON.stringify(r));
+});
+
+test('超新星爆発: 統計が増え、工房の「記憶」「継承」「結晶化」が効く', async () => {
+  await open({ save: JSON.stringify({ totalStardust: 4e6, stardust: 4e6, shop: { memory: 2, inherit: 2, crystal: 5 } }) });
+  const r = await evaluate(`
+    const expected = Math.floor(15 * Math.sqrt(4) * 2);
+    const gain = getPrestigeGain();
+    const p = performPrestige();
+    await new Promise(r => setTimeout(r, 50));
+    document.getElementById('confirm-ok').click();
+    await p;
+    return { expected, gain, shards: state.shards, stardust: state.stardust, tech: state.tech, prestiges: state.stats.prestiges, best: state.stats.bestPrestige, shop: state.shop.memory };`);
+  assert(r.gain === r.expected && r.shards === r.expected, JSON.stringify(r));
+  assert(r.stardust === 8000 && r.tech.forecast === 6 && r.tech.lens === 4 && r.tech.wide === 2 && r.tech.net === 0, JSON.stringify(r));
+  assert(r.prestiges === 1 && r.best === r.expected && r.shop === 2, JSON.stringify(r));
+});
+
+test('実績: 条件を満たすと達成し、生産が上がり、タブに数が出る', async () => {
+  await open();
+  const r = await evaluate(`
+    const before = getSPSMultiplier();
+    state.stats.common = 100;
+    updateUI();
+    return { got: Object.keys(state.achievements), mult: getSPSMultiplier() / before, badge: document.getElementById('record-badge').textContent, toast: document.getElementById('toast').textContent };`);
+  assert(r.got.includes('catch1') && r.got.includes('catch100') && r.got.length === 2, JSON.stringify(r));
+  assert(Math.abs(r.mult - 1.04) < 1e-9 && r.badge === '2' && r.toast.includes('2 個'), JSON.stringify(r));
+  const r2 = await evaluate(`document.querySelector('[data-tab="record-tab"]').click(); return document.getElementById('record-badge').textContent;`);
+  assert(r2 === '', 'タブを開いても印が消えない');
+});
+
+test('捕まえた流れ星が統計に入る（ドローンの分も）', async () => {
+  await open();
+  const r = await evaluate(`
+    const s1 = new ShootingStar(); s1.rarity = 'rare'; harvestStar(s1, 0, 0);
+    const s2 = new ShootingStar(); s2.rarity = 'common'; harvestStar(s2, 0, 0, true);
+    return { ...state.stats };`);
+  assert(r.rare === 1 && r.common === 1 && r.drone === 1 && r.allTimeStardust > 0, JSON.stringify(r));
+});
+
 // --- 実行 ---
 const SAVE_VERSION_EXPECTED = Number((readFileSync(join(ROOT, 'app.js'), 'utf8').match(/const SAVE_VERSION = (\d+)/) || [])[1]);
 let failed = 0;

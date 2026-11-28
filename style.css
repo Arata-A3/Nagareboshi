@@ -244,6 +244,8 @@ header {
 
 .tab-btn {
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   background: none;
   border: none;
   color: var(--text-secondary);
@@ -1217,6 +1219,182 @@ input:checked + .slider:before {
   height: 1.15em;
 }
 
+/* 宇宙の神秘・観測記録タブの区切り */
+.panel-section {
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--panel-border);
+  padding-top: 16px;
+  margin-top: 4px;
+}
+
+#record-tab .panel-section:first-child {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+#record-tab .panel-section + .panel-section {
+  margin-top: 18px;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+
+.section-icon {
+  display: inline-flex;
+  color: var(--accent-color);
+}
+
+.section-icon.shard {
+  color: var(--color-shard);
+}
+
+.section-icon.gold {
+  color: var(--color-stardust);
+}
+
+.section-sub {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.section-note {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+/* 効果の 2 行表示（破片の工房の「次:」） */
+.upgrade-effect {
+  white-space: pre-line;
+}
+
+/* タブの新着の印（新しく達成した実績の数） */
+.tab-badge:empty {
+  display: none;
+}
+
+.tab-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ec4899;
+  color: #fff;
+  font-size: 0.62rem;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* 統計 */
+.stats-list {
+  display: flex;
+  flex-direction: column;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  padding: 6px 14px;
+}
+
+.stats-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8rem;
+  padding: 6px 0;
+}
+
+.stats-row + .stats-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.stats-row.sub {
+  padding-left: 14px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.stats-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* 実績 */
+.achievement-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.achievement-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.02);
+  opacity: 0.55;
+}
+
+.achievement-card.done {
+  opacity: 1;
+  border-color: rgba(255, 215, 0, 0.35);
+  background: rgba(255, 215, 0, 0.05);
+}
+
+.achievement-icon {
+  display: flex;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.achievement-card.done .achievement-icon {
+  color: var(--color-stardust);
+  filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.5));
+}
+
+.achievement-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.achievement-desc {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.danger-btn {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-family: var(--font-main);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.danger-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
 /* ===== レスポンシブ対応（基本の指定より後ろに置く） ===== */
 
 /* スマホ縦・タブレット縦: 夜空を上、パネルを下に */
@@ -1281,7 +1459,11 @@ input:checked + .slider:before {
 
   .tab-btn {
     padding: 12px 0;
-    font-size: 0.76rem;
+    font-size: 0.72rem;
+  }
+
+  .achievement-grid {
+    grid-template-columns: 1fr;
   }
 
   .panel-content {
@@ -1384,7 +1566,8 @@ input:checked + .slider:before {
   }
 
   .tab-btn {
-    font-size: 0.7rem;
+    font-size: 0.66rem;
+    letter-spacing: -0.02em;
   }
 
   .upgrade-desc {

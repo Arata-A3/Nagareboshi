@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#030310">
   <title>星屑の観測者 - Nagareboshi Idle</title>
-  <link rel="stylesheet" href="style.css?v=1.9">
+  <link rel="stylesheet" href="style.css?v=1.10">
 </head>
 <body>
   <!-- 背景天体キャンバス -->
@@ -56,6 +56,7 @@
         <button class="tab-btn" data-tab="equip-tab">観測設備</button>
         <button class="tab-btn" data-tab="const-tab">星座復元</button>
         <button class="tab-btn" data-tab="cosmos-tab">宇宙の神秘</button>
+        <button class="tab-btn" data-tab="record-tab">観測記録<span class="tab-badge" id="record-badge"></span></button>
       </div>
 
       <!-- パネルコンテンツ -->
@@ -124,35 +125,51 @@
               超新星爆発を起こす
             </button>
 
-            <div style="width: 100%; border-top: 1px solid var(--panel-border); margin: 10px 0;"></div>
-
-            <!-- 音量・設定エリア -->
-            <div style="width: 100%; text-align: left;">
-              <h3 style="font-size: 0.95rem; margin-bottom: 12px;">システム設定</h3>
-
-              <div class="settings-row">
-                <span class="settings-label">効果音 (Sound Effect)</span>
-                <label class="toggle-switch">
-                  <input type="checkbox" id="sound-toggle" checked>
-                  <span class="slider"></span>
-                </label>
-              </div>
-
-              <div class="settings-row">
-                <span class="settings-label">観測データを消去</span>
-                <button id="reset-game-btn" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; padding: 6px 12px; border-radius: 8px; font-size: 0.75rem; cursor: pointer; transition: var(--transition-smooth);">
-                  データ初期化
-                </button>
-              </div>
-
-              <div class="help-section">
-                <strong>遊び方</strong><br>
-                1. 夜空を横切る「流れ星」を見つけたらクリックしましょう。<br>
-                2. 星屑が集まったら、技術や設備をアップグレードして自動収集させます。<br>
-                3. 星座を復元すると、夜空にその形が浮かび上がり、ボーナスが得られます。
-              </div>
-            </div>
+            <!-- 破片ショップ（超新星爆発のあとも残る強化） -->
+            <section class="panel-section">
+              <h3 class="section-title"><span data-icon="shard" class="section-icon shard"></span>破片の工房</h3>
+              <p class="section-note">流星の破片を使って、超新星爆発のあとも残る強化を手に入れます。破片を使っても、破片のボーナスは減りません。</p>
+              <div class="upgrade-list" id="shop-list"></div>
+            </section>
           </div>
+        </div>
+
+        <!-- タブ5: 観測記録 (統計・実績・設定) -->
+        <div class="tab-pane" id="record-tab">
+          <section class="panel-section">
+            <h3 class="section-title"><span data-icon="chart" class="section-icon"></span>統計</h3>
+            <div class="stats-list" id="stats-list"></div>
+          </section>
+
+          <section class="panel-section">
+            <h3 class="section-title"><span data-icon="trophy" class="section-icon gold"></span>実績<span class="section-sub" id="achievement-summary"></span></h3>
+            <p class="section-note">実績を 1 つ達成するごとに、自動収集とクリック効率が上がります。</p>
+            <div class="achievement-grid" id="achievement-list"></div>
+          </section>
+
+          <section class="panel-section">
+            <h3 class="section-title"><span data-icon="gear" class="section-icon"></span>設定</h3>
+            <div class="settings-row">
+              <span class="settings-label">効果音</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="sound-toggle" checked aria-label="効果音">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="settings-row">
+              <span class="settings-label">観測データを消去</span>
+              <button id="reset-game-btn" class="danger-btn" type="button">データ初期化</button>
+            </div>
+
+            <div class="help-section">
+              <strong>遊び方</strong><br>
+              1. 夜空を横切る「流れ星」を見つけたら、クリック（タップ）して捕まえましょう。<br>
+              2. 星屑が集まったら、技術や設備を強化して自動で集めさせます。<br>
+              3. 星座を復元すると、夜空にその形が浮かび上がり、ボーナスが得られます。<br>
+              4. 星屑が十分にたまったら超新星爆発。手に入れた破片で、ずっと残る強化を買えます。
+            </div>
+          </section>
         </div>
       </div>
     </div>
@@ -164,7 +181,7 @@
   </div>
 
   <!-- 版の表示（押すと変更の記録） -->
-  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.9</button>
+  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.10</button>
 
   <!-- 変更の記録 -->
   <div id="changelog-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
@@ -201,6 +218,6 @@
   </div>
 
   <!-- ゲームスクリプト -->
-  <script src="app.js?v=1.9"></script>
+  <script src="app.js?v=1.10"></script>
 </body>
 </html>

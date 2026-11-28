@@ -4,11 +4,11 @@
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.9";
+const APP_VERSION = "1.10";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 const INITIAL_STATE = {
   saveVersion: SAVE_VERSION,
@@ -39,6 +39,34 @@ const INITIAL_STATE = {
     observatory: 0,
     orbit: 0
   },
+
+  // 破片ショップのレベル（超新星爆発のあとも残る）
+  shop: {
+    craft: 0,     // 熟練の網（クリック効率）
+    resonance: 0, // 設備の共鳴（自動収集）
+    crystal: 0,   // 破片の結晶化（超新星で得る破片）
+    memory: 0,    // 星屑の記憶（開始時の星屑）
+    inherit: 0,   // 技術の継承（開始時の技術）
+    call: 0,      // 流星群の呼び声（流星群の間隔・長さ）
+    drone2: 0     // ドローンの改良（ドローンの間隔）
+  },
+
+  // 統計（データ初期化まで残る）
+  stats: {
+    common: 0,          // 捕まえた流れ星（レア度別。ドローンの分も含む）
+    rare: 0,
+    epic: 0,
+    legendary: 0,
+    drone: 0,           // そのうちドローンが捕まえた数
+    prestiges: 0,       // 超新星爆発の回数
+    showers: 0,         // 流星群に出会った回数
+    allTimeStardust: 0, // これまでに集めた星屑の合計
+    bestPrestige: 0,    // 一度の超新星爆発で得た破片の最高
+    playTime: 0         // 遊んだ時間（ミリ秒、画面を開いていた間）
+  },
+
+  // 達成した実績 (ID: true)
+  achievements: {},
 
   // 解放済みの星座 (ID: true)
   constellations: {
@@ -166,6 +194,157 @@ const EQUIP_INFO = {
     icon: "satellite"
   }
 };
+
+// 破片ショップのパラメータ（値段は破片。超新星爆発のあとも残る）
+const SHOP_INFO = {
+  craft: {
+    name: "熟練の網",
+    desc: "流れ星を捕まえたときの星屑が増えます。",
+    baseCost: 5,
+    costMult: 2.2,
+    icon: "net",
+    getEffect: (lv) => `クリック効率 ×${formatMult(getShopEffect("craft", lv))}`
+  },
+  resonance: {
+    name: "設備の共鳴",
+    desc: "観測設備の自動収集が増えます。",
+    baseCost: 5,
+    costMult: 2.2,
+    icon: "observatory",
+    getEffect: (lv) => `自動収集 ×${formatMult(getShopEffect("resonance", lv))}`
+  },
+  crystal: {
+    name: "破片の結晶化",
+    desc: "超新星爆発で手に入る破片が増えます。",
+    baseCost: 40,
+    costMult: 3,
+    maxLevel: 10,
+    icon: "shard",
+    getEffect: (lv) => `獲得する破片 +${Math.round((getShopEffect("crystal", lv) - 1) * 100)}%`
+  },
+  memory: {
+    name: "星屑の記憶",
+    desc: "超新星爆発のあと、星屑を持った状態で始めます。",
+    baseCost: 10,
+    costMult: 3,
+    maxLevel: 8,
+    icon: "sparkle",
+    getEffect: (lv) => `開始時の星屑: ${formatNumber(getShopEffect("memory", lv))}`
+  },
+  inherit: {
+    name: "技術の継承",
+    desc: "超新星爆発のあと、流星予報・観測用レンズ・広角視野が上がった状態で始めます。",
+    baseCost: 20,
+    costMult: 4,
+    maxLevel: 5,
+    icon: "forecast",
+    getEffect: (lv) => {
+      const t = getShopEffect("inherit", lv);
+      return `開始時 予報 Lv.${t.forecast} / レンズ Lv.${t.lens} / 広角 Lv.${t.wide}`;
+    }
+  },
+  call: {
+    name: "流星群の呼び声",
+    desc: "流星群が来るまでの間隔が短くなり、長く続くようになります。",
+    baseCost: 30,
+    costMult: 3.5,
+    maxLevel: 5,
+    icon: "comet",
+    getEffect: (lv) => `間隔 -${lv * 8}% / 長さ +${lv * 4}秒`
+  },
+  drone2: {
+    name: "ドローンの改良",
+    desc: "捕獲ドローンが動く間隔が短くなります。",
+    baseCost: 25,
+    costMult: 3,
+    maxLevel: 4,
+    icon: "drone",
+    getEffect: (lv) => `${(getShopEffect("drone2", lv) / 1000).toFixed(2)}秒ごとに捕獲を試みる`
+  }
+};
+
+// ショップの効果（lv を省くと今のレベル）
+function getShopEffect(id, lv = state.shop[id]) {
+  switch (id) {
+    case "craft": return 1 + 0.5 * lv;
+    case "resonance": return 1 + 0.25 * lv;
+    case "crystal": return 1 + 0.2 * lv;
+    case "memory": return lv > 0 ? 1000 * Math.pow(8, lv - 1) : 0;
+    case "inherit": return { forecast: Math.min(15, lv * 3), lens: Math.min(10, lv * 2), wide: lv };
+    case "call": return lv;
+    case "drone2": return 2000 - 250 * lv; // ドローンの間隔（ミリ秒）
+  }
+  return 0;
+}
+
+// 倍率の表示（×1.5、×2 など）
+function formatMult(x) {
+  return Number.isInteger(x) ? String(x) : x.toFixed(2).replace(/0$/, "");
+}
+
+// 実績: 1 つ達成するごとに、自動収集とクリック効率が ACHIEVEMENT_BONUS ずつ上がる
+const ACHIEVEMENT_BONUS = 0.02;
+
+function totalCaught() {
+  const st = state.stats;
+  return st.common + st.rare + st.epic + st.legendary;
+}
+
+function restoredCount(filter = () => true) {
+  return Object.keys(CONSTELLATIONS_INFO).filter(id => filter(CONSTELLATIONS_INFO[id]) && state.constellations[id]).length;
+}
+
+const ACHIEVEMENTS = [
+  { id: "catch1", name: "はじめての流れ星", desc: "流れ星を 1 つ捕まえる", check: () => totalCaught() >= 1 },
+  { id: "catch100", name: "星降る夜", desc: "流れ星を 100 個捕まえる", check: () => totalCaught() >= 100 },
+  { id: "catch1000", name: "流星の狩人", desc: "流れ星を 1,000 個捕まえる", check: () => totalCaught() >= 1000 },
+  { id: "catch10000", name: "星の収集家", desc: "流れ星を 10,000 個捕まえる", check: () => totalCaught() >= 10000 },
+  { id: "rare50", name: "青い軌跡", desc: "レアの流れ星を 50 個捕まえる", check: () => state.stats.rare >= 50 },
+  { id: "epic25", name: "黄金の尾", desc: "エピックの流れ星を 25 個捕まえる", check: () => state.stats.epic >= 25 },
+  { id: "legend1", name: "虹色の奇跡", desc: "レジェンダリーの流れ星を捕まえる", check: () => state.stats.legendary >= 1 },
+  { id: "legend25", name: "奇跡の常連", desc: "レジェンダリーの流れ星を 25 個捕まえる", check: () => state.stats.legendary >= 25 },
+  { id: "drone100", name: "頼れる相棒", desc: "ドローンが流れ星を 100 個捕まえる", check: () => state.stats.drone >= 100 },
+  { id: "dust1m", name: "ひと握りの星屑", desc: "これまでに星屑を 1M 集める", check: () => state.stats.allTimeStardust >= 1e6 },
+  { id: "dust1b", name: "星屑の山", desc: "これまでに星屑を 1B 集める", check: () => state.stats.allTimeStardust >= 1e9 },
+  { id: "dust1t", name: "星屑の海", desc: "これまでに星屑を 1T 集める", check: () => state.stats.allTimeStardust >= 1e12 },
+  { id: "dust1qa", name: "銀河の砂", desc: "これまでに星屑を 1Qa 集める", check: () => state.stats.allTimeStardust >= 1e15 },
+  { id: "equip100", name: "観測網", desc: "観測設備を合わせて 100 台そろえる", check: () => Object.values(state.equip).reduce((a, b) => a + b, 0) >= 100 },
+  { id: "prestige1", name: "はじめての超新星", desc: "超新星爆発を起こす", check: () => state.stats.prestiges >= 1 },
+  { id: "prestige5", name: "輪廻する星", desc: "超新星爆発を 5 回起こす", check: () => state.stats.prestiges >= 5 },
+  { id: "prestige20", name: "宇宙の鼓動", desc: "超新星爆発を 20 回起こす", check: () => state.stats.prestiges >= 20 },
+  { id: "shower1", name: "流星群との出会い", desc: "流星群に出会う", check: () => state.stats.showers >= 1 },
+  { id: "shower10", name: "流星群の追っかけ", desc: "流星群に 10 回出会う", check: () => state.stats.showers >= 10 },
+  { id: "shop10", name: "工房の常連", desc: "破片の工房の強化を合わせて Lv.10 にする", check: () => Object.values(state.shop).reduce((a, b) => a + b, 0) >= 10 },
+  { id: "const4", name: "北の空の物語", desc: "北天の星座をすべて復元する", check: () => restoredCount(c => c.group === "north") >= 4 },
+  { id: "zodiac", name: "黄道をめぐる者", desc: "黄道十二星座をすべて復元する", check: () => restoredCount(c => c.group === "zodiac") >= 12 },
+  { id: "allconst", name: "夜空の修復者", desc: "すべての星座を復元する", check: () => restoredCount() >= Object.keys(CONSTELLATIONS_INFO).length }
+];
+
+function getAchievementCount() {
+  return ACHIEVEMENTS.filter(a => state.achievements[a.id]).length;
+}
+
+function getAchievementMultiplier() {
+  return 1 + getAchievementCount() * ACHIEVEMENT_BONUS;
+}
+
+// まだの実績を調べ、達成したものに印を付けて知らせる
+function checkAchievements() {
+  const newly = ACHIEVEMENTS.filter(a => !state.achievements[a.id] && a.check());
+  if (newly.length === 0) return;
+  newly.forEach(a => { state.achievements[a.id] = true; });
+  sound.playAchievement();
+  if (newly.length === 1) {
+    showToast(`実績「${newly[0].name}」を達成！ 生産 +${Math.round(ACHIEVEMENT_BONUS * 100)}%`);
+  } else {
+    showToast(`実績を ${newly.length} 個達成！ 生産 +${Math.round(newly.length * ACHIEVEMENT_BONUS * 100)}%`);
+  }
+  unseenAchievements += newly.length;
+  saveGame();
+}
+
+// 「観測記録」タブを開くまで、新しく達成した実績の数をタブに出す
+let unseenAchievements = 0;
 
 // 星座の形を中心座標と相対オフセット（-1〜1）から配置する
 // 既存の4星座と重ならない夜空の空き区画に置くためのヘルパー
@@ -443,7 +622,11 @@ const ICON_PATHS = {
   nova: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22M4.9 4.9l3.2 3.2M15.9 15.9l3.2 3.2M4.9 19.1l3.2-3.2M15.9 8.1l3.2-3.2"/>',
   warning: '<path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
   question: '<circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.7-2.8 2.7"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
-  sparkle: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/>'
+  sparkle: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v4M8.5 21h7M9.5 18h5"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'
 };
 
 // 星座のアイコン: 星の並びと結ぶ線をそのまま小さく描く（夜空での見た目と同じ形になる）
@@ -569,6 +752,13 @@ class SoundManager {
   playPrestige() {
     this.playTone(150, 'sawtooth', 1.2, 0.15, 0);
     this.playTone(75, 'sine', 1.5, 0.2, 0.2);
+  }
+
+  // 実績の達成音：明るい三和音
+  playAchievement() {
+    [783.99, 987.77, 1174.66].forEach((freq, idx) => {
+      this.playTone(freq, 'triangle', 0.35, 0.07, idx * 0.06);
+    });
   }
 
   // 流星群の到来音：高音へ駆け上がるきらめき
@@ -883,12 +1073,19 @@ function getGlobalMultiplier() {
 
 // 自動収集効率(SPS)の倍率
 function getSPSMultiplier() {
-  return getGlobalMultiplier() * getConstellationMultiplier("sps");
+  return getGlobalMultiplier() * getConstellationMultiplier("sps") * getShopEffect("resonance") * getAchievementMultiplier();
 }
 
 // クリック効率の倍率
 function getClickMultiplier() {
-  return getGlobalMultiplier() * getConstellationMultiplier("click");
+  return getGlobalMultiplier() * getConstellationMultiplier("click") * getShopEffect("craft") * getAchievementMultiplier();
+}
+
+// 星屑を手に入れる（今回の累計とこれまでの合計にも足す）
+function addStardust(amount) {
+  state.stardust += amount;
+  state.totalStardust += amount;
+  state.stats.allTimeStardust += amount;
 }
 
 // 流れ星発生率の倍率
@@ -936,7 +1133,8 @@ function formatNumber(num) {
 // --- 6. イベント処理とクリックハンドリング ---
 
 // 流れ星をクリックしたときの獲得処理
-function harvestStar(star, x, y) {
+// byDrone: ドローンが捕まえたとき true
+function harvestStar(star, x, y, byDrone = false) {
   // 1. 効果音
   if (star.rarity === "common") sound.playCommon();
   else if (star.rarity === "rare") sound.playRare();
@@ -959,9 +1157,10 @@ function harvestStar(star, x, y) {
   }
 
   const finalStardust = clickVal * mult;
-  state.stardust += finalStardust;
-  state.totalStardust += finalStardust;
+  addStardust(finalStardust);
   state.shards += shardGain;
+  state.stats[star.rarity] += 1;
+  if (byDrone) state.stats.drone += 1;
   state.totalShardsEarned += shardGain;
 
   // 3. パーティクル生成
@@ -1035,8 +1234,14 @@ let showerGlow = 0;                           // 夜空の発光の強さ（0〜
 let showerHue = 260;                          // 夜空の発光色（色相が移り変わる）
 let showerLastSec = -1;
 
+// 破片ショップ「流星群の呼び声」: 1 レベルごとに間隔 -8%・長さ +4 秒
 function randomShowerInterval() {
-  return METEOR_SHOWER.minInterval + Math.random() * (METEOR_SHOWER.maxInterval - METEOR_SHOWER.minInterval);
+  const base = METEOR_SHOWER.minInterval + Math.random() * (METEOR_SHOWER.maxInterval - METEOR_SHOWER.minInterval);
+  return base * (1 - 0.08 * getShopEffect("call"));
+}
+
+function getShowerDuration() {
+  return METEOR_SHOWER.duration + 4000 * getShopEffect("call");
 }
 
 function isMeteorShowerActive() {
@@ -1045,10 +1250,12 @@ function isMeteorShowerActive() {
 
 // resumeMs: 読み込み直したときに、開催中だった流星群を続きから再開する（演出とレジェンダリーは出さない）
 function startMeteorShower(resumeMs = 0) {
-  showerRemaining = resumeMs > 0 ? resumeMs : METEOR_SHOWER.duration;
+  showerRemaining = resumeMs > 0 ? resumeMs : getShowerDuration();
   showerLastSec = -1;
   document.getElementById("meteor-badge").classList.add("show");
   if (resumeMs > 0) return;
+  state.stats.showers += 1;
+  setText(document.querySelector(".meteor-banner-sub"), `${Math.round(getShowerDuration() / 1000)}秒間、夜空に流れ星が降りそそぐ！`);
   sound.playMeteorShower();
 
   // 画面フラッシュ＋中央の大きなタイトル
@@ -1165,7 +1372,7 @@ function handleDrone(deltaTime) {
   if (state.tech.drone <= 0) return;
 
   droneTimer += deltaTime;
-  if (droneTimer >= 2000) {
+  if (droneTimer >= getShopEffect("drone2")) {
     droneTimer = 0;
 
     // 画面上に流れ星が存在する場合（画面外へ抜けた星は対象外）
@@ -1178,7 +1385,7 @@ function handleDrone(deltaTime) {
         const star = targets[targetIdx];
 
         // 捕獲位置は流れ星の座標
-        harvestStar(star, star.x, star.y);
+        harvestStar(star, star.x, star.y, true);
 
         // ドローンによる捕獲があった場合、ドローン用の浮遊テキスト
         floatingTexts.push(new FloatingText(star.x, star.y - 20, "ドローンが捕獲", "#7f5af0"));
@@ -1195,7 +1402,8 @@ let buyAmount = 1;
 // まとめ買いの購入数と合計コストを計算
 // amount が "max" のときは所持星屑で買える最大数（1つも買えない場合は1つ分のコストを返す）
 // maxLevel があればそれを超えない
-function getBulkPurchase(info, level, amount = buyAmount) {
+// have: 支払いに使う通貨の所持数（星屑以外で払うときに渡す）
+function getBulkPurchase(info, level, amount = buyAmount, have = state.stardust) {
   const remaining = info.maxLevel !== undefined ? Math.max(0, info.maxLevel - level) : Infinity;
   const unitCost = (lv) => Math.round(info.baseCost * Math.pow(info.costMult, lv));
 
@@ -1204,7 +1412,7 @@ function getBulkPurchase(info, level, amount = buyAmount) {
   while (count < remaining) {
     if (amount !== "max" && count >= amount) break;
     const next = unitCost(level + count);
-    if (amount === "max" && cost + next > state.stardust) break;
+    if (amount === "max" && cost + next > have) break;
     cost += next;
     count++;
   }
@@ -1250,6 +1458,22 @@ function buyEquip(id) {
     state.equip[id] += count;
     sound.playBuy();
     flashCard(equipCards[id].card);
+    updateUI();
+    saveGame();
+  }
+}
+
+// 破片ショップの購入（1 つずつ。値段は破片）
+function buyShop(id) {
+  const info = SHOP_INFO[id];
+  const level = state.shop[id];
+  if (info.maxLevel !== undefined && level >= info.maxLevel) return;
+  const { count, cost } = getBulkPurchase(info, level, 1, state.shards);
+  if (count > 0 && state.shards >= cost) {
+    state.shards -= cost;
+    state.shop[id] += count;
+    sound.playBuy();
+    flashCard(shopCards[id].card);
     updateUI();
     saveGame();
   }
@@ -1314,7 +1538,7 @@ const PRESTIGE = {
 
 function getPrestigeGain() {
   if (state.totalStardust < PRESTIGE.threshold) return 0;
-  return Math.floor(PRESTIGE.base * Math.pow(state.totalStardust / PRESTIGE.threshold, PRESTIGE.exponent));
+  return Math.floor(PRESTIGE.base * Math.pow(state.totalStardust / PRESTIGE.threshold, PRESTIGE.exponent) * getShopEffect("crystal"));
 }
 
 // プレステージ実行
@@ -1324,7 +1548,7 @@ async function performPrestige() {
   const ok = await showConfirm({
     icon: "nova",
     title: "超新星爆発を起こしますか？",
-    message: "集めた星屑・観測技術・設備はすべてリセットされますが、流星の破片を獲得し、今後より高効率でスタートできます。",
+    message: "集めた星屑・観測技術・設備はすべてリセットされますが、流星の破片を獲得し、今後より高効率でスタートできます。星座・破片の工房・実績はそのまま残ります。",
     okText: `爆発させる (破片 +${getPrestigeGain()})`
   });
 
@@ -1337,10 +1561,15 @@ async function performPrestige() {
     state.shards += gain;
     state.totalShardsEarned += gain;
 
-    // リセット処理（stardust、tech、equipを初期化。星座とshards、音声は維持）
-    state.stardust = 0;
+    state.stats.prestiges += 1;
+    state.stats.bestPrestige = Math.max(state.stats.bestPrestige, gain);
+
+    // リセット処理（stardust、tech、equipを初期化。星座・破片・ショップ・統計・実績・音声は維持）
+    // 破片ショップの「星屑の記憶」「技術の継承」の分だけ、最初から持った状態で始める
+    state.stardust = getShopEffect("memory");
     state.totalStardust = 0;
     state.tech = JSON.parse(JSON.stringify(INITIAL_STATE.tech));
+    Object.assign(state.tech, getShopEffect("inherit"));
     state.equip = JSON.parse(JSON.stringify(INITIAL_STATE.equip));
 
     // プレステージ特別エフェクト（画面全体に白いフラッシュと大量のパーティクル）
@@ -1436,6 +1665,10 @@ tabButtons.forEach(btn => {
     btn.classList.add("active");
     const targetId = btn.getAttribute("data-tab");
     document.getElementById(targetId).classList.add("active");
+    if (targetId === "record-tab" && unseenAchievements > 0) {
+      unseenAchievements = 0;
+      renderAchievements();
+    }
 
     sound.init(); // ユーザーの初回UI操作に合わせてAudioContextの初期化を試みる
   });
@@ -1492,6 +1725,8 @@ document.getElementById("prestige-btn").addEventListener("click", performPrestig
 // 毎回 innerHTML で作り直すとクリック中の要素が差し替わって購入が空振りするため、
 // カードは初回だけ生成し、以降は数値・状態だけを書き換える
 const techCards = {};
+const shopCards = {};
+const achievementCards = {};
 const equipCards = {};
 const constCards = {};
 
@@ -1508,7 +1743,8 @@ function setHTML(el, html) {
 }
 
 // 技術強化・設備で共通のカードを生成
-function createUpgradeCard(container, info, onClick) {
+// currency: "stardust"（星屑で払う）か "shard"（破片で払う）
+function createUpgradeCard(container, info, onClick, currency = "stardust") {
   const card = document.createElement("div");
   card.className = "upgrade-card";
   card.addEventListener("click", onClick);
@@ -1524,10 +1760,10 @@ function createUpgradeCard(container, info, onClick) {
       <span class="upgrade-effect"></span>
     </div>
     <div class="upgrade-cost-btn">
-      <span class="cost-label">必要星屑</span>
+      <span class="cost-label"></span>
       <div class="cost-value-container">
         <span class="cost-val"></span>
-        <span class="cost-coin" style="color: var(--color-stardust);">✦</span>
+        ${currency === "shard" ? `<span class="cost-coin coin-shard">${icon("shard")}</span>` : `<span class="cost-coin" style="color: var(--color-stardust);">✦</span>`}
       </div>
     </div>
   `;
@@ -1535,6 +1771,7 @@ function createUpgradeCard(container, info, onClick) {
 
   return {
     card,
+    currency,
     level: card.querySelector(".upgrade-level"),
     effect: card.querySelector(".upgrade-effect"),
     costBtn: card.querySelector(".upgrade-cost-btn"),
@@ -1545,14 +1782,16 @@ function createUpgradeCard(container, info, onClick) {
 
 // カードの表示内容を更新（purchase: まとめ買いの {count, cost}、isMax: 最大レベル到達で購入不可）
 function updateUpgradeCard(refs, levelText, effectText, purchase, isMax = false) {
-  const canAfford = !isMax && state.stardust >= purchase.cost;
+  const have = refs.currency === "shard" ? state.shards : state.stardust;
+  const canAfford = !isMax && have >= purchase.cost;
   refs.card.classList.toggle("disabled", !canAfford && !isMax);
   refs.card.classList.toggle("maxed", isMax);
   refs.costBtn.classList.toggle("maxed", isMax);
   refs.cost.classList.toggle("cant-afford", !canAfford && !isMax);
   setText(refs.level, levelText);
   setText(refs.effect, effectText);
-  setText(refs.costLabel, purchase.count > 1 ? `必要星屑 ×${purchase.count}` : "必要星屑");
+  const costName = refs.currency === "shard" ? "必要破片" : "必要星屑";
+  setText(refs.costLabel, purchase.count > 1 ? `${costName} ×${purchase.count}` : costName);
   setText(refs.cost, isMax ? "MAX" : formatNumber(purchase.cost));
 }
 
@@ -1677,8 +1916,93 @@ function renderConstellationList() {
   });
 }
 
+// 破片ショップの更新
+function renderShopList() {
+  const container = document.getElementById("shop-list");
+  Object.keys(SHOP_INFO).forEach(id => {
+    const info = SHOP_INFO[id];
+    if (!shopCards[id]) {
+      shopCards[id] = createUpgradeCard(container, info, () => buyShop(id), "shard");
+    }
+    const level = state.shop[id];
+    const isMax = info.maxLevel !== undefined && level >= info.maxLevel;
+    // 効果は今の値と、次のレベルの値を 2 行で出す
+    const effect = isMax ? info.getEffect(level)
+      : level === 0 ? `次: ${info.getEffect(1)}`
+      : `${info.getEffect(level)}
+次: ${info.getEffect(level + 1)}`;
+    updateUpgradeCard(shopCards[id], isMax ? `Lv.${level} (MAX)` : `Lv.${level}`, effect, getBulkPurchase(info, level, 1, state.shards), isMax);
+  });
+}
+
+// 遊んだ時間の表示（例: 3時間12分）
+function formatDuration(ms) {
+  const min = Math.floor(ms / 60000);
+  if (min < 60) return `${min}分`;
+  return `${Math.floor(min / 60)}時間${min % 60}分`;
+}
+
+// 統計の行（ラベル, 値を返す関数）
+const STATS_ROWS = [
+  ["捕まえた流れ星", () => formatNumber(totalCaught())],
+  ["　レア / エピック", () => `${formatNumber(state.stats.rare)} / ${formatNumber(state.stats.epic)}`],
+  ["　レジェンダリー", () => formatNumber(state.stats.legendary)],
+  ["　ドローンが捕まえた数", () => formatNumber(state.stats.drone)],
+  ["これまでに集めた星屑", () => formatNumber(Math.floor(state.stats.allTimeStardust))],
+  ["これまでに得た破片", () => formatNumber(state.totalShardsEarned)],
+  ["超新星爆発の回数", () => `${state.stats.prestiges}回`],
+  ["一度に得た破片の最高", () => formatNumber(state.stats.bestPrestige)],
+  ["流星群に出会った回数", () => `${state.stats.showers}回`],
+  ["次の流星群まで", () => isMeteorShowerActive() ? "開催中！" : `約${Math.max(1, Math.ceil(showerCountdown / 60000))}分`],
+  ["復元した星座", () => `${restoredCount()} / ${Object.keys(CONSTELLATIONS_INFO).length}`],
+  ["遊んだ時間", () => formatDuration(state.stats.playTime)]
+];
+const statsCells = [];
+
+function renderStats() {
+  const container = document.getElementById("stats-list");
+  if (statsCells.length === 0) {
+    STATS_ROWS.forEach(([label]) => {
+      const row = document.createElement("div");
+      row.className = "stats-row" + (label.startsWith("　") ? " sub" : "");
+      const name = document.createElement("span");
+      name.textContent = label.trim();
+      const value = document.createElement("span");
+      value.className = "stats-value";
+      row.append(name, value);
+      container.appendChild(row);
+      statsCells.push(value);
+    });
+  }
+  STATS_ROWS.forEach(([, getValue], i) => setText(statsCells[i], getValue()));
+}
+
+// 実績の一覧の更新
+function renderAchievements() {
+  const container = document.getElementById("achievement-list");
+  ACHIEVEMENTS.forEach(a => {
+    if (!achievementCards[a.id]) {
+      const card = document.createElement("div");
+      card.className = "achievement-card";
+      card.innerHTML = `<div class="achievement-icon"></div><div class="achievement-text"><div class="achievement-name"></div><div class="achievement-desc"></div></div>`;
+      card.querySelector(".achievement-name").textContent = a.name;
+      card.querySelector(".achievement-desc").textContent = a.desc;
+      container.appendChild(card);
+      achievementCards[a.id] = { card, icon: card.querySelector(".achievement-icon") };
+    }
+    const done = !!state.achievements[a.id];
+    const refs = achievementCards[a.id];
+    refs.card.classList.toggle("done", done);
+    setHTML(refs.icon, icon(done ? "trophy" : "lock"));
+  });
+  const count = getAchievementCount();
+  setText(document.getElementById("achievement-summary"), `${count} / ${ACHIEVEMENTS.length}（生産 +${Math.round(count * ACHIEVEMENT_BONUS * 100)}%）`);
+  setText(document.getElementById("record-badge"), unseenAchievements > 0 ? String(unseenAchievements) : "");
+}
+
 // UIの全体更新
 function updateUI() {
+  checkAchievements();
   document.getElementById("stardust-val").innerText = formatNumber(Math.floor(state.stardust));
   document.getElementById("stardust-per-sec").innerText = `毎秒 +${formatNumber(getSPS())}`;
   document.getElementById("shard-val").innerText = formatNumber(state.shards);
@@ -1709,6 +2033,9 @@ function updateUI() {
   renderTechList();
   renderEquipList();
   renderConstellationList();
+  renderShopList();
+  renderStats();
+  renderAchievements();
 }
 
 // --- 10. メインループ & 描画処理 ---
@@ -1719,6 +2046,7 @@ let spsAccumulator = 0;
 // UI更新の間引き（毎フレームではなく一定間隔で反映）
 const UI_UPDATE_INTERVAL = 100; // ミリ秒
 let uiDirty = false;
+let statsTimer = 0;
 let uiTimer = 0;
 
 // 60fps の 1 フレームの長さ。動きはこれを 1 とした倍率で進める
@@ -1734,6 +2062,7 @@ function gameLoop(timestamp) {
   lastTime = timestamp;
   if (deltaTime < 0 || deltaTime > MAX_FRAME_GAP) deltaTime = 0;
   gameClock += deltaTime;
+  state.stats.playTime += deltaTime;
   const f = deltaTime / FRAME_MS;
 
   // --- A. 更新処理 (Update) ---
@@ -1743,13 +2072,17 @@ function gameLoop(timestamp) {
   spsAccumulator += (sps * deltaTime) / 1000;
   if (spsAccumulator >= 1) {
     const integerGain = Math.floor(spsAccumulator);
-    state.stardust += integerGain;
-    state.totalStardust += integerGain;
+    addStardust(integerGain);
     spsAccumulator -= integerGain;
     uiDirty = true;
   }
 
   uiTimer += deltaTime;
+  statsTimer += deltaTime;
+  if (statsTimer >= 1000) {
+    statsTimer = 0;
+    uiDirty = true;
+  }
   if (uiDirty && uiTimer >= UI_UPDATE_INTERVAL) {
     uiTimer = 0;
     uiDirty = false;
@@ -1891,7 +2224,7 @@ function sanitizeNumber(value, fallback = 0) {
 
 function sanitizeState() {
   state.showerCountdown = Number.isFinite(Number(state.showerCountdown)) ? Number(state.showerCountdown) : -1;
-  state.showerRemaining = Math.min(METEOR_SHOWER.duration, sanitizeNumber(state.showerRemaining));
+  state.showerRemaining = Math.min(getShowerDuration(), sanitizeNumber(state.showerRemaining));
   ["stardust", "totalStardust", "shards", "totalShardsEarned"].forEach(key => {
     state[key] = sanitizeNumber(state[key]);
   });
@@ -1903,6 +2236,22 @@ function sanitizeState() {
   Object.keys(INITIAL_STATE.constellations).forEach(key => {
     state.constellations[key] = state.constellations[key] === true;
   });
+  ["shop", "stats"].forEach(group => {
+    Object.keys(INITIAL_STATE[group]).forEach(key => {
+      state[group][key] = sanitizeNumber(state[group][key]);
+    });
+    // 定義にない項目は捨てる
+    Object.keys(state[group]).forEach(key => {
+      if (!(key in INITIAL_STATE[group])) delete state[group][key];
+    });
+  });
+  Object.keys(SHOP_INFO).forEach(id => {
+    const max = SHOP_INFO[id].maxLevel;
+    state.shop[id] = Math.floor(max !== undefined ? Math.min(max, state.shop[id]) : state.shop[id]);
+  });
+  const achieved = {};
+  ACHIEVEMENTS.forEach(a => { if (state.achievements[a.id] === true) achieved[a.id] = true; });
+  state.achievements = achieved;
   state.soundEnabled = state.soundEnabled !== false;
   state.saveVersion = SAVE_VERSION;
 }
@@ -1948,6 +2297,9 @@ function loadGame() {
     });
     state.totalShardsEarned = sanitizeNumber(state.shards) + spent;
   }
+
+  // 統計が無い旧セーブ: これまでに集めた星屑は、少なくとも今回の累計ぶんはある
+  if (!parsed.stats) state.stats.allTimeStardust = sanitizeNumber(state.totalStardust);
 
   sanitizeState();
   showToast("天体データをロードしました。");
