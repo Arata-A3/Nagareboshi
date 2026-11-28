@@ -1,10 +1,10 @@
 /**
- * 星屑の観測者 - Nagareboshi Idle
+ * 星屑の観測者
  * ゲームロジック & 演出スクリプト
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.10";
+const APP_VERSION = "1.11";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
@@ -2379,3 +2379,10 @@ updateSkyTarget();
 sky = { ...skyTarget };
 updateUI();
 requestAnimationFrame(gameLoop);
+
+// ホーム画面に追加して使えるよう、サービスワーカーを登録する（file:// では動かないので http(s) のときだけ）
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(e => console.error("サービスワーカーの登録に失敗しました", e));
+  });
+}
