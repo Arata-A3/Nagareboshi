@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>星屑の観測者 - Nagareboshi Idle</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1.7">
 </head>
 <body>
   <!-- 背景天体キャンバス -->
@@ -103,7 +103,7 @@
               現在の星屑をすべて宇宙に還元し、<strong>超新星爆発（プレステージ）</strong>を起こします。<br>
               これにより「流星の破片」を獲得し、次回から星屑の獲得効率が大幅に向上します。
             </div>
-            
+
             <div class="prestige-status">
               <div class="prestige-row">
                 <span>今回の累計星屑:</span>
@@ -115,7 +115,7 @@
               </div>
               <div class="prestige-row">
                 <span>獲得した破片1つにつき:</span>
-                <span style="color: #22c55e;">生産力 +10%</span>
+                <span style="color: #22c55e;" id="prestige-shard-effect">生産力 +10%</span>
               </div>
             </div>
 
@@ -128,7 +128,7 @@
             <!-- 音量・設定エリア -->
             <div style="width: 100%; text-align: left;">
               <h3 style="font-size: 0.95rem; margin-bottom: 12px;">システム設定</h3>
-              
+
               <div class="settings-row">
                 <span class="settings-label">効果音 (Sound Effect)</span>
                 <label class="toggle-switch">
@@ -136,7 +136,7 @@
                   <span class="slider"></span>
                 </label>
               </div>
-              
+
               <div class="settings-row">
                 <span class="settings-label">観測データを消去</span>
                 <button id="reset-game-btn" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; padding: 6px 12px; border-radius: 8px; font-size: 0.75rem; cursor: pointer; transition: var(--transition-smooth);">
@@ -160,6 +160,20 @@
     <button id="restore-ui-btn" class="interactive">
       🌌 観測パネルを開く
     </button>
+  </div>
+
+  <!-- 版の表示（押すと変更の記録） -->
+  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.7</button>
+
+  <!-- 変更の記録 -->
+  <div id="changelog-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
+    <div class="modal changelog">
+      <h3 class="modal-title" id="changelog-title">変更の記録</h3>
+      <div class="changelog-list" id="changelog-list"></div>
+      <div class="modal-actions">
+        <button class="modal-btn cancel" id="changelog-close" type="button">閉じる</button>
+      </div>
+    </div>
   </div>
 
   <!-- トースト通知 -->
@@ -186,6 +200,6 @@
   </div>
 
   <!-- ゲームスクリプト -->
-  <script src="app.js"></script>
+  <script src="app.js?v=1.7"></script>
 </body>
 </html>

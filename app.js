@@ -3,14 +3,21 @@
  * ゲームロジック & 演出スクリプト
  */
 
+// 画面に出す版（version.json・index.html の ?v= とそろえる）
+const APP_VERSION = "1.7";
+
 // --- 1. ゲームの初期データ定義 ---
+const SAVE_KEY = "nagareboshi_idle_save";
+const SAVE_VERSION = 2;
+
 const INITIAL_STATE = {
+  saveVersion: SAVE_VERSION,
   stardust: 0,
   totalStardust: 0,
   shards: 0,
   totalShardsEarned: 0, // これまでに獲得した破片の累計（生産ボーナスの計算用。使っても減らない）
   soundEnabled: true,
-  
+
   // 技術強化のレベル
   tech: {
     net: 0,       // 星屑の網 (クリック効率)
@@ -20,7 +27,7 @@ const INITIAL_STATE = {
     lucky: 0,     // 幸運の兆し (レア流星率)
     drone: 0      // 捕獲ドローン (オートクリック)
   },
-  
+
   // 設備のレベル
   equip: {
     binoculars: 0,
@@ -29,7 +36,7 @@ const INITIAL_STATE = {
     observatory: 0,
     orbit: 0
   },
-  
+
   // 解放済みの星座 (ID: true)
   constellations: {
     ursamajor: false,
@@ -431,7 +438,7 @@ class SoundManager {
   constructor() {
     this.ctx = null;
   }
-  
+
   init() {
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -441,23 +448,23 @@ class SoundManager {
   playTone(freq, type, duration, volume = 0.15, delay = 0) {
     if (!state.soundEnabled) return;
     this.init();
-    
+
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
-    
+
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    
+
     osc.type = type; // 'sine', 'triangle', 'sawtooth', 'square'
     osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
-    
+
     gain.gain.setValueAtTime(volume, this.ctx.currentTime + delay);
     gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + delay + duration);
-    
+
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    
+
     osc.start(this.ctx.currentTime + delay);
     osc.stop(this.ctx.currentTime + delay + duration);
   }
@@ -497,7 +504,6 @@ class SoundManager {
 
   // 星座復元音：神秘的な和音
   playConstellation() {
-    const now = 0;
     const notes = [261.63, 329.63, 392.00, 523.25, 659.25]; // C4, E4, G4, C5, E5
     notes.forEach((freq, idx) => {
       this.playTone(freq, 'sine', 1.0, 0.08, idx * 0.08);
@@ -534,7 +540,7 @@ let floatingTexts = [];   // 獲得星屑のふわふわテキスト
 function resizeCanvas() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
-  
+
   // 背景の星々の再初期化（画面サイズに応じた数）
   if (stars.length === 0) {
     const count = Math.floor((canvas.width * canvas.height) / 4000);
@@ -567,15 +573,16 @@ class Particle {
     this.decay = 0.02 + Math.random() * 0.02;
     this.gravity = 0.08;
   }
-  
-  update() {
-    this.x += this.vx;
-    this.y += this.vy;
-    this.vy += this.gravity; // 重力効果
-    this.vx *= 0.98; // 空気抵抗
-    this.alpha -= this.decay;
+
+  // f: 60fps の 1 フレームを 1 とした経過時間（画面のリフレッシュレートに左右されないように）
+  update(f) {
+    this.x += this.vx * f;
+    this.y += this.vy * f;
+    this.vy += this.gravity * f; // 重力効果
+    this.vx *= Math.pow(0.98, f); // 空気抵抗
+    this.alpha -= this.decay * f;
   }
-  
+
   draw() {
     ctx.save();
     ctx.globalAlpha = this.alpha;
@@ -600,12 +607,12 @@ class FloatingText {
     this.alpha = 1;
     this.decay = 0.015;
   }
-  
-  update() {
-    this.y += this.vy;
-    this.alpha -= this.decay;
+
+  update(f) {
+    this.y += this.vy * f;
+    this.alpha -= this.decay * f;
   }
-  
+
   draw() {
     ctx.save();
     ctx.globalAlpha = this.alpha;
@@ -626,7 +633,7 @@ class ShootingStar {
     // 画面外の左上・右上から流す
     const startFromLeft = Math.random() > 0.5;
     this.size = Math.random() * 2 + 1.5;
-    
+
     if (startFromLeft) {
       this.x = -50 - Math.random() * 100;
       this.y = Math.random() * (canvas.height * 0.4);
@@ -636,7 +643,7 @@ class ShootingStar {
       this.y = Math.random() * (canvas.height * 0.4);
       this.angle = Math.PI * 5/6 - (Math.random() * Math.PI / 12); // 150度付近
     }
-    
+
     // レア度の判定
     let luckyBonus = 1 + (state.tech.lucky * 0.2); // 幸運の兆しボーナス
     // 星座のボーナス（はくちょう座・ふたご座など）: レア率アップ
@@ -646,7 +653,7 @@ class ShootingStar {
       luckyBonus *= METEOR_SHOWER.rareMult;
     }
     const roll = forcedRarity === "legendary" ? 0 : Math.random() * 100;
-    
+
     // 発生倍率を加味した抽選
     if (roll < 0.1 * luckyBonus) {
       this.rarity = "legendary";
@@ -668,25 +675,25 @@ class ShootingStar {
       this.color = "#ffffff"; // コモン：ホワイト
       this.baseSpeed = 5.0;  // 普通
     }
-    
+
     // 移動速度の減衰（観測用レンズの効果）
     const speedReduction = 1 - (Math.min(10, state.tech.lens) * 0.05); // 最大-50%
     this.speed = this.baseSpeed * (0.8 + Math.random() * 0.4) * speedReduction;
-    
+
     this.vx = Math.cos(this.angle) * this.speed;
     this.vy = Math.sin(this.angle) * this.speed;
-    
+
     this.tail = [];
     this.tailLength = this.rarity === "legendary" ? 45 : (this.rarity === "epic" ? 30 : 15);
     // 流星群の開催中は尾を長くして派手に
     if (isMeteorShowerActive()) this.tailLength = Math.round(this.tailLength * 1.6);
     this.dead = false;
     this.hue = 0; // レジェンダリーの虹色変化用
-    
+
     // 当たり判定用（当たり判定は少し広めに）
-    this.clickRadius = this.size * 5 + 25; 
+    this.clickRadius = this.size * 5 + 25;
   }
-  
+
   // 画面外へ抜けたかどうか
   isOffscreen() {
     return (this.vx > 0 && this.x > canvas.width + 100) ||
@@ -694,40 +701,41 @@ class ShootingStar {
            this.y > canvas.height + 100;
   }
 
-  update() {
-    // 画面外に抜けたら尾を縮めていき、尾が消えたら死亡判定
+  // f: 60fps の 1 フレームを 1 とした経過時間
+  // 尾は「何フレーム分」ではなく「何ミリ秒前までの位置」で持つ（120Hz の画面でも長さが変わらない）
+  update(f) {
+    const maxAge = this.tailLength * FRAME_MS;
+    while (this.tail.length > 0 && gameClock - this.tail[0].t > maxAge) this.tail.shift();
+
+    // 画面外に抜けたら尾が消えるのを待って死亡判定
     if (this.isOffscreen()) {
-      this.tail.shift();
       if (this.tail.length === 0) this.dead = true;
       return;
     }
 
     // 尾の軌跡を記録
-    this.tail.push({ x: this.x, y: this.y });
-    if (this.tail.length > this.tailLength) {
-      this.tail.shift();
-    }
-    
-    this.x += this.vx;
-    this.y += this.vy;
-    
+    this.tail.push({ x: this.x, y: this.y, t: gameClock });
+
+    this.x += this.vx * f;
+    this.y += this.vy * f;
+
     // レジェンダリーの色相更新
     if (this.rarity === "legendary") {
-      this.hue = (this.hue + 2) % 360;
+      this.hue = (this.hue + 2 * f) % 360;
       this.color = `hsl(${this.hue}, 100%, 70%)`;
     }
   }
-  
+
   draw() {
     if (this.tail.length < 2) return;
-    
+
     // 尾（テール）の描画
     ctx.save();
     for (let i = 1; i < this.tail.length; i++) {
       const p1 = this.tail[i - 1];
       const p2 = this.tail[i];
       const progress = i / this.tail.length;
-      
+
       ctx.globalAlpha = progress * 0.4;
       ctx.strokeStyle = this.color;
       ctx.lineWidth = this.size * progress;
@@ -736,7 +744,7 @@ class ShootingStar {
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     }
-    
+
     // 流星の核（頭部）
     ctx.globalAlpha = 1.0;
     ctx.shadowBlur = 15;
@@ -747,7 +755,7 @@ class ShootingStar {
     ctx.fill();
     ctx.restore();
   }
-  
+
   // クリック判定
   checkClick(cx, cy) {
     const dist = Math.hypot(this.x - cx, this.y - cy);
@@ -804,14 +812,14 @@ function formatNumber(num) {
     // 設備が0.1などの端数を持つので、適宜小数を残す
     return num % 1 === 0 ? num.toString() : num.toFixed(1);
   }
-  
+
   const suffixes = ["", "K", "M", "B", "T", "Qa", "Qi"];
   const i = Math.floor(Math.log10(num) / 3);
-  
+
   if (i >= suffixes.length) {
     return num.toExponential(2);
   }
-  
+
   const formatted = (num / Math.pow(10, i * 3)).toFixed(2);
   // 末尾の.00などを取り除く
   return parseFloat(formatted) + suffixes[i];
@@ -826,12 +834,12 @@ function harvestStar(star, x, y) {
   else if (star.rarity === "rare") sound.playRare();
   else if (star.rarity === "epic") sound.playEpic();
   else if (star.rarity === "legendary") sound.playLegendary();
-  
+
   // 2. 星屑の獲得
   let clickVal = getClickValue();
   let mult = 1;
   let shardGain = 0;
-  
+
   if (star.rarity === "rare") mult = 5;
   else if (star.rarity === "epic") {
     mult = 25;
@@ -841,42 +849,45 @@ function harvestStar(star, x, y) {
     // 3〜5個のランダムな破片
     shardGain = Math.floor(Math.random() * 3) + 3;
   }
-  
+
   const finalStardust = clickVal * mult;
   state.stardust += finalStardust;
   state.totalStardust += finalStardust;
   state.shards += shardGain;
   state.totalShardsEarned += shardGain;
-  
+
   // 3. パーティクル生成
   const pCount = star.rarity === "legendary" ? 40 : (star.rarity === "epic" ? 25 : 12);
   for (let i = 0; i < pCount; i++) {
     particles.push(new Particle(star.x, star.y, star.color));
   }
-  
+
   // 4. 浮遊テキスト
   let label = `+${formatNumber(finalStardust)} ✦`;
   if (shardGain > 0) {
     label += ` / +${shardGain} 💎`;
   }
   floatingTexts.push(new FloatingText(star.x, star.y, label, star.color));
-  
+
   // 5. 死亡フラグ
   star.dead = true;
-  
+
   // UI更新
   updateUI();
   saveGame();
 }
 
 // 画面全体のクリック/タップ検知
-window.addEventListener("click", (e) => {
+// click ではなく pointerdown で受ける（タップの反応が遅れず、動いている星に当てやすい）
+window.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return; // 右クリックなどでは捕まえない
   // UIパネルやヘッダーなど、UI要素上でのクリックは無視
   if (e.target.closest('.interactive')) return;
-  
+  sound.init();
+
   const cx = e.clientX;
   const cy = e.clientY;
-  
+
   // 画面上の流れ星を走査してクリック判定
   let hit = false;
   for (let i = shootingStars.length - 1; i >= 0; i--) {
@@ -887,7 +898,7 @@ window.addEventListener("click", (e) => {
       break; // 1回で1つの流れ星だけを捕獲
     }
   }
-  
+
   // 空をクリックしたときの小さなエフェクト
   if (!hit) {
     // 星屑が飛び散る
@@ -1026,10 +1037,10 @@ function handleSpawning(deltaTime) {
     interval /= METEOR_SHOWER.spawnMult;
     maxStars += METEOR_SHOWER.extraStars;
   }
-  
+
   if (spawnTimer >= interval) {
     spawnTimer = 0;
-    
+
     if (shootingStars.length < maxStars) {
       shootingStars.push(new ShootingStar());
     }
@@ -1040,11 +1051,11 @@ function handleSpawning(deltaTime) {
 let droneTimer = 0;
 function handleDrone(deltaTime) {
   if (state.tech.drone <= 0) return;
-  
+
   droneTimer += deltaTime;
   if (droneTimer >= 2000) {
     droneTimer = 0;
-    
+
     // 画面上に流れ星が存在する場合（画面外へ抜けた星は対象外）
     const targets = shootingStars.filter(s => !s.dead && !s.isOffscreen());
     if (targets.length > 0) {
@@ -1053,10 +1064,10 @@ function handleDrone(deltaTime) {
         // ランダムに1つ捕獲
         const targetIdx = Math.floor(Math.random() * targets.length);
         const star = targets[targetIdx];
-        
+
         // 捕獲位置は流れ星の座標
         harvestStar(star, star.x, star.y);
-        
+
         // ドローンによる捕獲があった場合、ドローン用の浮遊テキスト
         floatingTexts.push(new FloatingText(star.x, star.y - 20, "Auto Captured 🛸", "#7f5af0"));
       }
@@ -1176,7 +1187,7 @@ function triggerConstellationRestore(id) {
       particles.push(new Particle(px, py, color));
     }
   });
-  
+
   updateUI();
   saveGame();
 }
@@ -1210,28 +1221,28 @@ async function performPrestige() {
   const gain = getPrestigeGain();
   if (ok && gain > 0) {
     sound.playPrestige();
-    
+
     // 破片の追加
     state.shards += gain;
     state.totalShardsEarned += gain;
-    
+
     // リセット処理（stardust、tech、equipを初期化。星座とshards、音声は維持）
     state.stardust = 0;
     state.totalStardust = 0;
     state.tech = JSON.parse(JSON.stringify(INITIAL_STATE.tech));
     state.equip = JSON.parse(JSON.stringify(INITIAL_STATE.equip));
-    
+
     // プレステージ特別エフェクト（画面全体に白いフラッシュと大量のパーティクル）
     for (let i = 0; i < 150; i++) {
       particles.push(new Particle(
-        Math.random() * canvas.width, 
-        Math.random() * canvas.height, 
+        Math.random() * canvas.width,
+        Math.random() * canvas.height,
         Math.random() > 0.5 ? "#00ffff" : "#ffffff"
       ));
     }
-    
+
     showToast(`超新星爆発完了！破片を ${gain} 個手に入れました。`);
-    
+
     updateUI();
     saveGame();
   }
@@ -1310,11 +1321,11 @@ tabButtons.forEach(btn => {
   btn.addEventListener("click", () => {
     tabButtons.forEach(b => b.classList.remove("active"));
     tabPanes.forEach(p => p.classList.remove("active"));
-    
+
     btn.classList.add("active");
     const targetId = btn.getAttribute("data-tab");
     document.getElementById(targetId).classList.add("active");
-    
+
     sound.init(); // ユーザーの初回UI操作に合わせてAudioContextの初期化を試みる
   });
 });
@@ -1352,12 +1363,12 @@ resetBtn.addEventListener("click", async () => {
     danger: true
   });
   if (ok) {
-    state = JSON.parse(JSON.stringify(INITIAL_STATE));
-    localStorage.removeItem("nagareboshi_idle_save");
-    showToast("データを完全に初期化しました。");
-    stars = []; // 星背景をリセットして再生成させる
-    resizeCanvas();
-    updateUI();
+    // 流星群・タイマー・画面上の流れ星などもまとめて最初に戻すため、読み込み直す
+    resetting = true;
+    [SAVE_KEY, SAVE_KEY + "_corrupted"].forEach(key => {
+      try { localStorage.removeItem(key); } catch (e) { }
+    });
+    location.reload();
   }
 });
 
@@ -1558,28 +1569,29 @@ function updateUI() {
   document.getElementById("stardust-val").innerText = formatNumber(Math.floor(state.stardust));
   document.getElementById("stardust-per-sec").innerText = `毎秒 +${formatNumber(getSPS())}`;
   document.getElementById("shard-val").innerText = formatNumber(state.shards);
-  
+
   // 破片ボーナス表示 (+10% / 累計獲得1破片)
-  const shardBonusPct = state.totalShardsEarned * 10;
+  const shardBonusPct = Math.round(state.totalShardsEarned * SHARD_BONUS_PER_SHARD * 100);
   document.getElementById("shard-bonus").innerText = `ボーナス +${shardBonusPct}%`;
-  
+  setText(document.getElementById("prestige-shard-effect"), `生産力 +${Math.round(SHARD_BONUS_PER_SHARD * 100)}%`);
+
   // プレステージ関連の数値更新
   // 破片の獲得量は「今回の累計星屑」で決まるため、所持数ではなく累計を表示
   document.getElementById("prestige-current-stardust").innerText = formatNumber(Math.floor(state.totalStardust));
   const gain = getPrestigeGain();
   document.getElementById("prestige-gain-shards").innerText = `+${gain}`;
-  
+
   const prestigeBtn = document.getElementById("prestige-btn");
   if (gain > 0) {
     prestigeBtn.removeAttribute("disabled");
     prestigeBtn.innerText = `超新星爆発を起こす (破片 +${gain})`;
   } else {
     prestigeBtn.setAttribute("disabled", "true");
-    prestigeBtn.innerText = "超新星爆発 (星屑1.00M以上で可能)";
+    prestigeBtn.innerText = `超新星爆発 (今回の累計星屑 ${formatNumber(PRESTIGE.threshold)} 以上で可能)`;
   }
-  
+
   soundToggle.checked = state.soundEnabled;
-  
+
   // タブごとのレンダリング
   renderTechList();
   renderEquipList();
@@ -1596,10 +1608,20 @@ const UI_UPDATE_INTERVAL = 100; // ミリ秒
 let uiDirty = false;
 let uiTimer = 0;
 
+// 60fps の 1 フレームの長さ。動きはこれを 1 とした倍率で進める
+const FRAME_MS = 1000 / 60;
+// これより長い間フレームが止まっていたら（タブを裏に回した・スリープなど）、その間は進めない
+const MAX_FRAME_GAP = 500;
+// ゲーム内の時計（止まっていた時間を含まない）。流れ星の尾の長さに使う
+let gameClock = 0;
+
 function gameLoop(timestamp) {
   if (!lastTime) lastTime = timestamp;
-  const deltaTime = timestamp - lastTime;
+  let deltaTime = timestamp - lastTime;
   lastTime = timestamp;
+  if (deltaTime < 0 || deltaTime > MAX_FRAME_GAP) deltaTime = 0;
+  gameClock += deltaTime;
+  const f = deltaTime / FRAME_MS;
 
   // --- A. 更新処理 (Update) ---
 
@@ -1620,43 +1642,43 @@ function gameLoop(timestamp) {
     uiDirty = false;
     updateUI();
   }
-  
+
   // 流星群イベントの処理（スポナーより先に開催状態を更新）
   handleMeteorShower(deltaTime);
 
   // 流れ星スポナーの処理
   handleSpawning(deltaTime);
-  
+
   // 自動捕獲ドローンの処理
   handleDrone(deltaTime);
-  
+
   // 流れ星の更新
   for (let i = shootingStars.length - 1; i >= 0; i--) {
     const star = shootingStars[i];
-    star.update();
+    star.update(f);
     if (star.dead) {
       shootingStars.splice(i, 1);
     }
   }
-  
+
   // パーティクルの更新
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
-    p.update();
+    p.update(f);
     if (p.alpha <= 0) {
       particles.splice(i, 1);
     }
   }
-  
+
   // 浮遊テキストの更新
   for (let i = floatingTexts.length - 1; i >= 0; i--) {
     const ft = floatingTexts[i];
-    ft.update();
+    ft.update(f);
     if (ft.alpha <= 0) {
       floatingTexts.splice(i, 1);
     }
   }
-  
+
   // --- B. 描画処理 (Draw) ---
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -1665,10 +1687,10 @@ function gameLoop(timestamp) {
 
   // 1. 星背景の描画（瞬き）
   stars.forEach(star => {
-    star.twinklePhase += star.twinkleSpeed;
+    star.twinklePhase += star.twinkleSpeed * f;
     // サイン波を使って明滅させる
     star.alpha = star.baseAlpha * (0.6 + 0.4 * Math.sin(star.twinklePhase));
-    
+
     ctx.save();
     ctx.globalAlpha = star.alpha;
     ctx.fillStyle = "#ffffff";
@@ -1677,20 +1699,20 @@ function gameLoop(timestamp) {
     ctx.fill();
     ctx.restore();
   });
-  
+
   // 2. 解放済み星座の描画
   Object.keys(CONSTELLATIONS_INFO).forEach(id => {
     if (!state.constellations[id]) return;
-    
+
     const info = CONSTELLATIONS_INFO[id];
-    
+
     ctx.save();
     // 星座の主星を結ぶ線を淡く描画
     ctx.strokeStyle = "rgba(0, 255, 255, 0.25)";
     ctx.lineWidth = 1.5;
     ctx.shadowBlur = 8;
     ctx.shadowColor = "rgba(0, 255, 255, 0.5)";
-    
+
     info.lines.forEach(pair => {
       const s1 = info.stars[pair[0]];
       const s2 = info.stars[pair[1]];
@@ -1699,7 +1721,7 @@ function gameLoop(timestamp) {
       ctx.lineTo(s2.x * canvas.width, s2.y * canvas.height);
       ctx.stroke();
     });
-    
+
     // 星座の主星を描画（隠し星座などは専用の色）
     const starColor = info.color || "#ffd700";
     info.stars.forEach(star => {
@@ -1712,59 +1734,100 @@ function gameLoop(timestamp) {
     });
     ctx.restore();
   });
-  
+
   // 3. 流れ星の描画
   shootingStars.forEach(star => star.draw());
-  
+
   // 4. パーティクルの描画
   particles.forEach(p => p.draw());
-  
+
   // 5. 浮遊テキストの描画
   floatingTexts.forEach(ft => ft.draw());
-  
+
   // 次フレームの予約
   requestAnimationFrame(gameLoop);
 }
 
 // --- 11. セーブ & ロード管理 ---
 
+// データ初期化でページを読み込み直す間に、古い状態を書き戻さないためのフラグ
+let resetting = false;
+
 function saveGame() {
-  localStorage.setItem("nagareboshi_idle_save", JSON.stringify(state));
+  if (resetting) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.error("セーブに失敗しました", e);
+  }
+}
+
+// 数値の項目を、壊れた値（NaN・負の数・文字列など）なら既定値に戻す
+function sanitizeNumber(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+function sanitizeState() {
+  ["stardust", "totalStardust", "shards", "totalShardsEarned"].forEach(key => {
+    state[key] = sanitizeNumber(state[key]);
+  });
+  ["tech", "equip"].forEach(group => {
+    Object.keys(INITIAL_STATE[group]).forEach(key => {
+      state[group][key] = Math.floor(sanitizeNumber(state[group][key]));
+    });
+  });
+  Object.keys(INITIAL_STATE.constellations).forEach(key => {
+    state.constellations[key] = state.constellations[key] === true;
+  });
+  state.soundEnabled = state.soundEnabled !== false;
+  state.saveVersion = SAVE_VERSION;
 }
 
 function loadGame() {
-  const savedData = localStorage.getItem("nagareboshi_idle_save");
-  if (savedData) {
-    try {
-      const parsed = JSON.parse(savedData);
-      
-      // 新しい機能やアップグレードが追加された際の後方互換性の担保
-      state = Object.assign({}, INITIAL_STATE, parsed);
-      
-      // 入れ子構造（tech, equip, constellations）も安全にマージ
-      state.tech = Object.assign({}, INITIAL_STATE.tech, parsed.tech);
-      state.equip = Object.assign({}, INITIAL_STATE.equip, parsed.equip);
-      state.constellations = Object.assign({}, INITIAL_STATE.constellations, parsed.constellations);
-
-      // 累計獲得破片数が無い旧セーブ：所持数＋星座に使った分から復元
-      if (parsed.totalShardsEarned === undefined) {
-        let spent = 0;
-        Object.keys(CONSTELLATIONS_INFO).forEach(id => {
-          const info = CONSTELLATIONS_INFO[id];
-          if (info.currency === "shard" && state.constellations[id]) spent += info.cost;
-        });
-        state.totalShardsEarned = state.shards + spent;
-      }
-
-      // 廃止した放置収益機能のデータを削除
-      delete state.lastTick;
-
-      showToast("天体データをロードしました。");
-    } catch (e) {
-      console.error("セーブデータの読み込みに失敗しました", e);
-      state = JSON.parse(JSON.stringify(INITIAL_STATE));
-    }
+  state = JSON.parse(JSON.stringify(INITIAL_STATE));
+  let savedData = null;
+  try {
+    savedData = localStorage.getItem(SAVE_KEY);
+  } catch (e) {
+    console.error(e);
   }
+  if (!savedData) return;
+
+  let parsed;
+  try {
+    parsed = JSON.parse(savedData);
+    if (!parsed || typeof parsed !== "object") throw new Error("invalid save");
+  } catch (e) {
+    // 壊れたデータは消さずに別のキーへ退避し、初期状態で始める
+    console.error("セーブデータの読み込みに失敗しました", e);
+    try { localStorage.setItem(SAVE_KEY + "_corrupted", savedData); } catch (err) { }
+    setTimeout(() => showToast("セーブデータが壊れていたため、最初から始めます。"), 0);
+    return;
+  }
+
+  // 初期値とマージ（新しい項目が増えても古いセーブを読めるように、1 段目のオブジェクトはキーごとに）
+  Object.keys(INITIAL_STATE).forEach(key => {
+    const base = INITIAL_STATE[key];
+    if (base !== null && typeof base === "object") {
+      state[key] = Object.assign(JSON.parse(JSON.stringify(base)), parsed[key] || {});
+    } else if (parsed[key] !== undefined) {
+      state[key] = parsed[key];
+    }
+  });
+
+  // 累計獲得破片数が無い旧セーブ：所持数＋星座に使った分から復元
+  if (parsed.totalShardsEarned === undefined) {
+    let spent = 0;
+    Object.keys(CONSTELLATIONS_INFO).forEach(id => {
+      const info = CONSTELLATIONS_INFO[id];
+      if (info.currency === "shard" && state.constellations[id]) spent += info.cost;
+    });
+    state.totalShardsEarned = sanitizeNumber(state.shards) + spent;
+  }
+
+  sanitizeState();
+  showToast("天体データをロードしました。");
 }
 
 // 定期オートセーブ (10秒ごと)
@@ -1772,8 +1835,61 @@ setInterval(saveGame, 10000);
 
 // タブを閉じる・裏に回すときにもセーブ（直近の進行を失わないため）
 window.addEventListener("pagehide", saveGame);
+window.addEventListener("beforeunload", saveGame);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveGame();
+});
+
+// --- 11.5 版の表示と変更の記録 ---
+const versionBtn = document.getElementById("version-btn");
+const changelogModal = document.getElementById("changelog-modal");
+versionBtn.textContent = `v${APP_VERSION}`;
+
+// 変更の記録は version.json にまとめてある（file:// で開いたときなど、読めなければ版だけ出す）
+async function openChangelog() {
+  const list = document.getElementById("changelog-list");
+  list.textContent = "読み込み中…";
+  changelogModal.classList.add("show");
+  document.getElementById("changelog-close").focus();
+  try {
+    const res = await fetch(`version.json?v=${APP_VERSION}`, { cache: "no-cache" });
+    const data = await res.json();
+    list.textContent = "";
+    data.history.forEach(entry => {
+      const block = document.createElement("section");
+      block.className = "changelog-entry";
+      const head = document.createElement("div");
+      head.className = "changelog-head";
+      head.textContent = `v${entry.version}`;
+      const date = document.createElement("span");
+      date.className = "changelog-date";
+      date.textContent = entry.date;
+      head.appendChild(date);
+      const ul = document.createElement("ul");
+      entry.changes.forEach(change => {
+        const li = document.createElement("li");
+        li.textContent = change;
+        ul.appendChild(li);
+      });
+      block.append(head, ul);
+      list.appendChild(block);
+    });
+  } catch (e) {
+    list.textContent = `いまの版は v${APP_VERSION} です。変更の記録を読み込めませんでした。`;
+  }
+}
+
+function closeChangelog() {
+  changelogModal.classList.remove("show");
+}
+
+versionBtn.addEventListener("click", openChangelog);
+document.getElementById("changelog-close").addEventListener("click", closeChangelog);
+changelogModal.addEventListener("click", (e) => {
+  if (e.target === changelogModal) closeChangelog();
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeChangelog();
 });
 
 // --- 12. ゲームの起動 ---
