@@ -254,6 +254,21 @@ test('捕まえた流れ星が統計に入る（ドローンの分も）', async
   assert(r.rare === 1 && r.common === 1 && r.drone === 1 && r.allTimeStardust > 0, JSON.stringify(r));
 });
 
+test('マニフェスト・アイコン・サービスワーカーがそろっている', async () => {
+  await open();
+  const r = await evaluate(`
+    const m = await (await fetch('manifest.webmanifest')).json();
+    const desc = document.querySelector('meta[name="description"]').content;
+    const og = document.querySelector('meta[property="og:description"]').content;
+    const files = ['icon.svg', 'apple-touch-icon.png', 'og-image.png', ...m.icons.map(i => i.src)];
+    const missing = [];
+    for (const f of files) if (!(await fetch(f)).ok) missing.push(f);
+    const reg = await navigator.serviceWorker.ready;
+    return { same: m.description === desc && og === desc, title: document.title, name: m.name, maskable: m.icons.some(i => i.purpose === 'maskable'), missing, sw: !!reg.active };`);
+  assert(r.same && r.title === r.name && r.maskable && r.sw, JSON.stringify(r));
+  assert(r.missing.length === 0, '見つからない: ' + r.missing.join(', '));
+});
+
 // --- 実行 ---
 const SAVE_VERSION_EXPECTED = Number((readFileSync(join(ROOT, 'app.js'), 'utf8').match(/const SAVE_VERSION = (\d+)/) || [])[1]);
 let failed = 0;
