@@ -88,6 +88,14 @@ test('版の表示・?v=・version.json がそろっている', async () => {
   assert(r.qs.length >= 2 && r.qs.every(q => q === r.app), JSON.stringify(r));
 });
 
+test('画面の文字とコードに絵文字がない', async () => {
+  await open();
+  const found = await evaluate(`
+    const texts = [document.body.innerText, ...await Promise.all(['app.js', 'index.html', 'version.json'].map(async f => (await fetch(f)).text()))];
+    return [...new Set(texts.join('').match(/\\p{Extended_Pictographic}/gu) || [])];`);
+  assert(found.length === 0, '絵文字: ' + found.join(' '));
+});
+
 test('流れ星の動きが画面のリフレッシュレートに左右されない', async () => {
   await open();
   const r = await evaluate(`

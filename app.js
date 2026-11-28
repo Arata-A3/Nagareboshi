@@ -4,7 +4,7 @@
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.8";
+const APP_VERSION = "1.9";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
@@ -75,7 +75,7 @@ const TECH_INFO = {
     desc: "クリック時に得られる星屑の量を増やします。",
     baseCost: 10,
     costMult: 1.5,
-    icon: "🕸️",
+    icon: "net",
     getEffect: (lv) => `クリック時の星屑 +${lv + 1}`
   },
   forecast: {
@@ -84,7 +84,7 @@ const TECH_INFO = {
     baseCost: 80,
     costMult: 1.6,
     maxLevel: 15, // 出現間隔 -75% で頭打ち
-    icon: "📅",
+    icon: "forecast",
     getEffect: (lv) => `出現間隔 -${Math.min(75, lv * 5)}%`
   },
   lens: {
@@ -93,7 +93,7 @@ const TECH_INFO = {
     baseCost: 50,
     costMult: 1.4,
     maxLevel: 10, // 速度 -50% で頭打ち
-    icon: "🔍",
+    icon: "lens",
     getEffect: (lv) => `流星の速度 -${Math.min(50, lv * 5)}%`
   },
   wide: {
@@ -101,7 +101,7 @@ const TECH_INFO = {
     desc: "夜空に同時に流れる流れ星の最大数を増やします。",
     baseCost: 200,
     costMult: 2.2,
-    icon: "🔭",
+    icon: "wide",
     getEffect: (lv) => `最大同時出現数: ${1 + lv}個`
   },
   lucky: {
@@ -109,7 +109,7 @@ const TECH_INFO = {
     desc: "レア・エピック・レジェンダリーな流れ星の出現率を上げます。",
     baseCost: 150,
     costMult: 1.8,
-    icon: "🍀",
+    icon: "lucky",
     getEffect: (lv) => `レア出現率 +${lv * 20}%`
   },
   drone: {
@@ -118,7 +118,7 @@ const TECH_INFO = {
     baseCost: 500,
     costMult: 2.0,
     maxLevel: 30, // 捕獲確率 90% で頭打ち
-    icon: "🛸",
+    icon: "drone",
     getEffect: (lv) => `2秒ごとに ${Math.min(90, lv * 3)}% の確率で自動捕獲`
   }
 };
@@ -131,7 +131,7 @@ const EQUIP_INFO = {
     baseCost: 15,
     costMult: 1.15,
     sps: 0.1,
-    icon: "🕶️"
+    icon: "binoculars"
   },
   telescope: {
     name: "天体望遠鏡",
@@ -139,7 +139,7 @@ const EQUIP_INFO = {
     baseCost: 100,
     costMult: 1.15,
     sps: 1,
-    icon: "🔭"
+    icon: "telescope"
   },
   camera: {
     name: "自動追尾カメラ",
@@ -147,7 +147,7 @@ const EQUIP_INFO = {
     baseCost: 1100,
     costMult: 1.15,
     sps: 8,
-    icon: "📷"
+    icon: "camera"
   },
   observatory: {
     name: "私立天文台",
@@ -155,7 +155,7 @@ const EQUIP_INFO = {
     baseCost: 12000,
     costMult: 1.15,
     sps: 47,
-    icon: "🏛️"
+    icon: "observatory"
   },
   orbit: {
     name: "軌道宇宙望遠鏡",
@@ -163,7 +163,7 @@ const EQUIP_INFO = {
     baseCost: 130000,
     costMult: 1.15,
     sps: 260,
-    icon: "🛰️"
+    icon: "satellite"
   }
 };
 
@@ -201,7 +201,6 @@ const CONSTELLATIONS_INFO = {
     cost: 5000,
     currency: "stardust",
     effect: { type: "sps", value: 0.15 },
-    icon: "🐻",
     stars: [
       { x: 0.15, y: 0.15 },
       { x: 0.18, y: 0.18 },
@@ -221,7 +220,6 @@ const CONSTELLATIONS_INFO = {
     cost: 20000,
     currency: "stardust",
     effect: { type: "click", value: 0.20 },
-    icon: "🏹",
     stars: [
       { x: 0.75, y: 0.20 }, // ベテルギウス (左上)
       { x: 0.85, y: 0.22 }, // ベラトリックス (右上)
@@ -241,7 +239,6 @@ const CONSTELLATIONS_INFO = {
     cost: 100000,
     currency: "stardust",
     effect: { type: "spawn", value: 0.10 },
-    icon: "👑",
     stars: [
       { x: 0.20, y: 0.50 },
       { x: 0.23, y: 0.43 },
@@ -259,7 +256,6 @@ const CONSTELLATIONS_INFO = {
     cost: 5, // 破片が通貨
     currency: "shard",
     effect: { type: "rare", value: 0.15 },
-    icon: "🦢",
     stars: [
       { x: 0.60, y: 0.75 }, // デネブ (尾)
       { x: 0.65, y: 0.70 }, // 胴体中央
@@ -281,7 +277,6 @@ const CONSTELLATIONS_INFO = {
     cost: 2e7,
     currency: "stardust",
     effect: { type: "click", value: 0.15 },
-    icon: "♈",
     stars: placeStars(0.45, 0.18, [[-1, 0.4], [0, 0], [0.6, -0.1], [1, 0.3]]),
     lines: [[0, 1], [1, 2], [2, 3]]
   },
@@ -291,7 +286,6 @@ const CONSTELLATIONS_INFO = {
     cost: 3e9,
     currency: "stardust",
     effect: { type: "sps", value: 0.15 },
-    icon: "♉",
     stars: placeStars(0.60, 0.20, [[0, 0.5], [-0.35, 0], [-1, -0.8], [0.35, 0], [1, -0.6]]),
     lines: [[0, 1], [1, 2], [0, 3], [3, 4]]
   },
@@ -301,7 +295,6 @@ const CONSTELLATIONS_INFO = {
     cost: 8000,
     currency: "shard",
     effect: { type: "rare", value: 0.10 },
-    icon: "♊",
     stars: placeStars(0.92, 0.22, [[-0.4, -1], [0.3, -0.9], [-0.5, 0], [0.4, 0.05], [-0.6, 0.9], [0.5, 1]], 0.035),
     lines: [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5]]
   },
@@ -311,7 +304,6 @@ const CONSTELLATIONS_INFO = {
     cost: 2e11,
     currency: "stardust",
     effect: { type: "spawn", value: 0.10 },
-    icon: "♋",
     stars: placeStars(0.92, 0.40, [[0, 0], [-0.7, -0.8], [0.7, -0.6], [0, 0.9]], 0.035),
     lines: [[0, 1], [0, 2], [0, 3]]
   },
@@ -321,7 +313,6 @@ const CONSTELLATIONS_INFO = {
     cost: 1e12,
     currency: "stardust",
     effect: { type: "all", value: 0.10 },
-    icon: "♌",
     stars: placeStars(0.50, 0.38, [[-0.6, 0.6], [-0.6, 0], [-0.4, -0.6], [-0.8, -0.9], [0.5, -0.1], [1, 0.5], [0.4, 0.6]]),
     lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 6], [6, 0]]
   },
@@ -331,7 +322,6 @@ const CONSTELLATIONS_INFO = {
     cost: 60000,
     currency: "shard",
     effect: { type: "sps", value: 0.25 },
-    icon: "♍",
     stars: placeStars(0.64, 0.50, [[0.2, 1], [0, 0.2], [-0.6, -0.2], [-1, -0.7], [0.6, -0.1], [1, -0.6], [0.3, -0.8]]),
     lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [4, 6]]
   },
@@ -341,7 +331,6 @@ const CONSTELLATIONS_INFO = {
     cost: 5e12,
     currency: "stardust",
     effect: { type: "click", value: 0.30 },
-    icon: "♎",
     stars: placeStars(0.82, 0.58, [[0, -0.9], [-0.7, -0.2], [0.7, -0.1], [-0.5, 0.8], [0.6, 0.7]]),
     lines: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4]]
   },
@@ -351,7 +340,6 @@ const CONSTELLATIONS_INFO = {
     cost: 8e12,
     currency: "stardust",
     effect: { type: "rare", value: 0.20 },
-    icon: "♏",
     stars: placeStars(0.88, 0.78, [[-1, -0.9], [-0.8, -0.5], [-0.6, -0.1], [-0.3, 0.3], [0, 0.6], [0.4, 0.9], [0.8, 0.8], [1, 0.4], [0.8, 0.1], [-1, -0.3]]),
     lines: [[0, 1], [9, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]]
   },
@@ -361,7 +349,6 @@ const CONSTELLATIONS_INFO = {
     cost: 200000,
     currency: "shard",
     effect: { type: "spawn", value: 0.15 },
-    icon: "♐",
     stars: placeStars(0.47, 0.62, [[-1, 0.1], [-0.4, -0.3], [-0.4, 0.6], [0.1, -0.9], [0.5, -0.3], [0.5, 0.6], [1, 0.1]]),
     lines: [[0, 1], [0, 2], [1, 2], [1, 3], [3, 4], [1, 4], [2, 5], [4, 5], [4, 6], [5, 6]]
   },
@@ -371,7 +358,6 @@ const CONSTELLATIONS_INFO = {
     cost: 2e13,
     currency: "stardust",
     effect: { type: "sps", value: 0.30 },
-    icon: "♑",
     stars: placeStars(0.36, 0.76, [[-1, -0.6], [-0.5, 0.4], [0.2, 0.9], [1, -0.2], [0.4, -0.4]]),
     lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]]
   },
@@ -381,7 +367,6 @@ const CONSTELLATIONS_INFO = {
     cost: 3e13,
     currency: "stardust",
     effect: { type: "click", value: 0.40 },
-    icon: "♒",
     stars: placeStars(0.20, 0.66, [[-1, -0.7], [-0.3, -0.4], [0.3, -0.6], [0.8, -0.2], [0.1, 0.2], [-0.2, 0.8], [0.5, 0.9]]),
     lines: [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [4, 6]]
   },
@@ -391,7 +376,6 @@ const CONSTELLATIONS_INFO = {
     cost: 600000,
     currency: "shard",
     effect: { type: "all", value: 0.15 },
-    icon: "♓",
     stars: placeStars(0.08, 0.45, [[-0.2, 1], [-0.5, 0.2], [-0.8, -0.6], [-0.6, -1], [0.3, 0.6], [0.8, 0.3], [1, -0.1]], 0.035),
     lines: [[0, 1], [1, 2], [2, 3], [0, 4], [4, 5], [5, 6]]
   },
@@ -404,7 +388,6 @@ const CONSTELLATIONS_INFO = {
     cost: 700000,
     currency: "shard",
     effect: { type: "all", value: 0.50 },
-    icon: "⛎",
     color: "#f472b6", // 隠し星座は特別な色で描く
     stars: placeStars(0.10, 0.86, [[0, -1], [-0.7, -0.4], [0.7, -0.4], [-0.8, 0.5], [0.8, 0.6], [0, 1]]),
     lines: [[0, 1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 5]]
@@ -440,8 +423,58 @@ function getConstellationMultiplier(type) {
 // 形はここにまとめる（viewBox 0 0 24 24、線は文字色 currentColor）
 const ICON_PATHS = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M8 13h8M8 16h5"/>'
+  panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M8 13h8M8 16h5"/>',
+  // 技術強化
+  net: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/>',
+  forecast: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/><circle cx="16" cy="15" r="0.8" fill="currentColor"/>',
+  lens: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2 21 21"/><path d="M8 8.2a3 3 0 0 1 2.6-1.4"/>',
+  wide: '<path d="M12 20 3.5 6M12 20l8.5-14"/><path d="M5.6 9.6a11 11 0 0 1 12.8 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/>',
+  lucky: '<circle cx="8.8" cy="8.8" r="3.3"/><circle cx="15.2" cy="8.8" r="3.3"/><circle cx="8.8" cy="15.2" r="3.3"/><circle cx="15.2" cy="15.2" r="3.3"/><path d="M14.5 14.5 20 21"/>',
+  drone: '<rect x="8.5" y="10" width="7" height="4.5" rx="1.5"/><path d="M8.5 12H5V9M15.5 12H19V9M2.5 8.5h5M16.5 8.5h5M10 14.5l-1.5 3M14 14.5l1.5 3"/>',
+  // 観測設備
+  binoculars: '<circle cx="6.5" cy="15.5" r="4"/><circle cx="17.5" cy="15.5" r="4"/><path d="M10.5 15.5h3M4 12.2 6 5h3.5v8M20 12.2 18 5h-3.5v8"/>',
+  telescope: '<path d="m3 12 13.5-6.5 2 4.3L5 16.3z"/><path d="m16.5 5.5 3-1.4 2 4.3-3 1.4"/><path d="M10.5 14.5 7 21M11.5 14l3.5 7"/>',
+  camera: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><circle cx="12" cy="13.5" r="3.8"/><path d="M8.5 7 10 4h4l1.5 3"/>',
+  observatory: '<path d="M4 20v-8a8 8 0 0 1 16 0v8"/><path d="M2 20h20"/><path d="M11 4.1v7.4h2V4.1"/><path d="M8 20v-4h8v4"/>',
+  satellite: '<rect x="9" y="9" width="6" height="6" rx="1" transform="rotate(45 12 12)"/><path d="m3 7 4-4 3 3-4 4zM14 18l4-4 3 3-4 4z"/><path d="M8.5 8.5l1.5 1.5M14 14l1.5 1.5"/>',
+  // そのほか
+  comet: '<circle cx="16.5" cy="7.5" r="3.5"/><path d="M14 10 4 20M12.2 7.2 6 13.4M16.8 11.8 10.6 18"/>',
+  shard: '<path d="M7 3h10l4.5 6L12 21 2.5 9z"/><path d="M2.5 9h19M12 21 8.5 9 12 3l3.5 6z"/>',
+  nova: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22M4.9 4.9l3.2 3.2M15.9 15.9l3.2 3.2M4.9 19.1l3.2-3.2M15.9 8.1l3.2-3.2"/>',
+  warning: '<path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
+  question: '<circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.7-2.8 2.7"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
+  sparkle: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/>'
 };
+
+// 星座のアイコン: 星の並びと結ぶ線をそのまま小さく描く（夜空での見た目と同じ形になる）
+const constellationIconCache = {};
+function constellationIcon(id) {
+  if (constellationIconCache[id]) return constellationIconCache[id];
+  const info = CONSTELLATIONS_INFO[id];
+  // 星座の座標は画面に対する割合なので、横長の画面（16:9）に近い縦横比に直してから収める
+  const pts = info.stars.map(st => ({ x: st.x * 1.6, y: st.y }));
+  const xs = pts.map(p => p.x);
+  const ys = pts.map(p => p.y);
+  const minX = Math.min(...xs), minY = Math.min(...ys);
+  const span = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY) || 1;
+  const pad = 3.5;
+  const scale = (24 - pad * 2) / span;
+  const offX = pad + ((24 - pad * 2) - (Math.max(...xs) - minX) * scale) / 2;
+  const offY = pad + ((24 - pad * 2) - (Math.max(...ys) - minY) * scale) / 2;
+  const at = (p) => [(offX + (p.x - minX) * scale).toFixed(2), (offY + (p.y - minY) * scale).toFixed(2)];
+  const lines = info.lines.map(([a, b]) => {
+    const [x1, y1] = at(pts[a]);
+    const [x2, y2] = at(pts[b]);
+    return `M${x1} ${y1}L${x2} ${y2}`;
+  }).join("");
+  const dots = pts.map(p => {
+    const [x, y] = at(p);
+    return `<circle cx="${x}" cy="${y}" r="1.5" fill="currentColor" stroke="none"/>`;
+  }).join("");
+  const svg = `<svg class="icon const-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.9" stroke-linecap="round" aria-hidden="true"><path d="${lines}" opacity="0.6"/>${dots}</svg>`;
+  constellationIconCache[id] = svg;
+  return svg;
+}
 
 function icon(name, extraClass = "") {
   return `<svg class="icon ${extraClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
@@ -940,7 +973,7 @@ function harvestStar(star, x, y) {
   // 4. 浮遊テキスト
   let label = `+${formatNumber(finalStardust)} ✦`;
   if (shardGain > 0) {
-    label += ` / +${shardGain} 💎`;
+    label += `  破片 +${shardGain}`;
   }
   floatingTexts.push(new FloatingText(star.x, star.y, label, star.color));
 
@@ -1037,7 +1070,7 @@ function endMeteorShower() {
   showerRemaining = 0;
   showerCountdown = randomShowerInterval();
   document.getElementById("meteor-badge").classList.remove("show");
-  showToast("☄ 流星群が過ぎ去りました。また夜空を見上げましょう。");
+  showToast("流星群が過ぎ去りました。また夜空を見上げましょう。");
 }
 
 function handleMeteorShower(deltaTime) {
@@ -1148,7 +1181,7 @@ function handleDrone(deltaTime) {
         harvestStar(star, star.x, star.y);
 
         // ドローンによる捕獲があった場合、ドローン用の浮遊テキスト
-        floatingTexts.push(new FloatingText(star.x, star.y - 20, "Auto Captured 🛸", "#7f5af0"));
+        floatingTexts.push(new FloatingText(star.x, star.y - 20, "ドローンが捕獲", "#7f5af0"));
       }
     }
   }
@@ -1289,7 +1322,7 @@ async function performPrestige() {
   if (getPrestigeGain() <= 0) return;
 
   const ok = await showConfirm({
-    icon: "💥",
+    icon: "nova",
     title: "超新星爆発を起こしますか？",
     message: "集めた星屑・観測技術・設備はすべてリセットされますが、流星の破片を獲得し、今後より高効率でスタートできます。",
     okText: `爆発させる (破片 +${getPrestigeGain()})`
@@ -1345,8 +1378,8 @@ function showToast(text) {
 const confirmModal = document.getElementById("confirm-modal");
 let confirmResolve = null;
 
-function showConfirm({ icon = "✦", title, message, okText = "OK", cancelText = "やめる", danger = false }) {
-  document.getElementById("confirm-icon").textContent = icon;
+function showConfirm({ icon: iconName = "sparkle", title, message, okText = "OK", cancelText = "やめる", danger = false }) {
+  document.getElementById("confirm-icon").innerHTML = icon(iconName);
   document.getElementById("confirm-title").textContent = title;
   document.getElementById("confirm-message").textContent = message;
   const okBtn = document.getElementById("confirm-ok");
@@ -1436,7 +1469,7 @@ soundToggle.addEventListener("change", (e) => {
 const resetBtn = document.getElementById("reset-game-btn");
 resetBtn.addEventListener("click", async () => {
   const ok = await showConfirm({
-    icon: "⚠️",
+    icon: "warning",
     title: "観測データを消去しますか？",
     message: "星座の復元状況や流星の破片も含め、完全に最初からになります。この操作は取り消せません。",
     okText: "消去する",
@@ -1481,7 +1514,7 @@ function createUpgradeCard(container, info, onClick) {
   card.addEventListener("click", onClick);
 
   card.innerHTML = `
-    <div class="upgrade-icon">${info.icon}</div>
+    <div class="upgrade-icon">${icon(info.icon)}</div>
     <div class="upgrade-details">
       <div class="upgrade-title-row">
         <span class="upgrade-name">${info.name}</span>
@@ -1604,7 +1637,7 @@ function renderConstellationList() {
     const revealed = isConstellationRevealed(id);
     card.classList.toggle("const-hidden", !revealed);
     if (!revealed) {
-      setText(icon, "❔");
+      setHTML(icon, window.icon("question"));
       setText(name, "？？？");
       setText(bonus, "十二星座がそろうとき、姿を現す");
       setHTML(btn, "未発見");
@@ -1613,7 +1646,7 @@ function renderConstellationList() {
       progress.classList.remove("show");
       return;
     }
-    setText(icon, info.icon);
+    setHTML(icon, constellationIcon(id));
     setText(name, info.name);
     setText(bonus, getConstellationBonusText(info));
 
@@ -1626,7 +1659,7 @@ function renderConstellationList() {
       costCoin = `<span style="color: var(--color-stardust);">✦</span>`;
     } else if (info.currency === "shard") {
       have = state.shards;
-      costCoin = `<span style="color: var(--color-shard);">💎</span>`;
+      costCoin = `<span class="coin-shard">${window.icon("shard")}</span>`;
     }
     const canAfford = have >= info.cost;
 
