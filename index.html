@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#030310">
   <title>星屑の観測者 - Nagareboshi Idle</title>
-  <link rel="stylesheet" href="style.css?v=1.8">
+  <link rel="stylesheet" href="style.css?v=1.9">
 </head>
 <body>
   <!-- 背景天体キャンバス -->
@@ -26,7 +26,7 @@
         </div>
         <!-- 流星の破片 -->
         <div class="resource-group interactive">
-          <div class="resource-icon shard-icon">✦</div>
+          <div class="resource-icon shard-icon" data-icon="shard"></div>
           <div class="resource-value-container">
             <span class="resource-value" id="shard-val">0</span>
             <span class="resource-sub" id="shard-bonus">ボーナス +0%</span>
@@ -34,7 +34,7 @@
         </div>
         <!-- 流星群の開催中バッジ -->
         <div class="resource-group meteor-badge" id="meteor-badge">
-          <div class="resource-icon meteor-icon">☄</div>
+          <div class="resource-icon meteor-icon" data-icon="comet"></div>
           <div class="resource-value-container">
             <span class="meteor-badge-title">流星群</span>
             <span class="resource-sub" id="meteor-badge-time">残り 30秒</span>
@@ -164,7 +164,7 @@
   </div>
 
   <!-- 版の表示（押すと変更の記録） -->
-  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.8</button>
+  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.9</button>
 
   <!-- 変更の記録 -->
   <div id="changelog-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
@@ -183,14 +183,14 @@
   <!-- 流星群の開幕演出（画面フラッシュと中央タイトル） -->
   <div id="meteor-flash" class="meteor-flash"></div>
   <div id="meteor-banner" class="meteor-banner">
-    <div class="meteor-banner-title">☄ 流星群 ☄</div>
+    <div class="meteor-banner-title"><span data-icon="comet" class="banner-comet"></span>流星群<span data-icon="comet" class="banner-comet flip"></span></div>
     <div class="meteor-banner-sub">30秒間、夜空に流れ星が降りそそぐ！</div>
   </div>
 
   <!-- 確認ダイアログ -->
   <div id="confirm-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
     <div class="modal">
-      <div class="modal-icon" id="confirm-icon">✦</div>
+      <div class="modal-icon" id="confirm-icon"></div>
       <h3 class="modal-title" id="confirm-title"></h3>
       <p class="modal-message" id="confirm-message"></p>
       <div class="modal-actions">
@@ -201,6 +201,6 @@
   </div>
 
   <!-- ゲームスクリプト -->
-  <script src="app.js?v=1.8"></script>
+  <script src="app.js?v=1.9"></script>
 </body>
 </html>

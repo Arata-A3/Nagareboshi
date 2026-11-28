@@ -1136,6 +1136,87 @@ input:checked + .slider:before {
   flex-shrink: 0;
 }
 
+/* アイコンの大きさ・色 */
+.resource-icon .icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+}
+
+.shard-icon .icon {
+  width: 0.95em;
+  height: 0.95em;
+}
+
+.upgrade-icon .icon {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.const-star-icon {
+  line-height: 1;
+}
+
+.const-star-icon .icon {
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: middle;
+}
+
+.constellation-card.const-hidden .const-star-icon {
+  color: rgba(244, 114, 182, 0.6);
+}
+
+.coin-shard {
+  color: var(--color-shard);
+  display: inline-flex;
+}
+
+.coin-shard .icon {
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.15em;
+}
+
+.modal-icon {
+  color: var(--color-stardust);
+  line-height: 1;
+}
+
+.modal-icon .icon {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.meteor-banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+/* 文字のグラデーションは SVG に効かないので、アイコンは色を直接付ける */
+.banner-comet {
+  display: inline-flex;
+  color: #c4b5fd;
+  -webkit-text-fill-color: initial;
+}
+
+.banner-comet .icon {
+  width: 0.8em;
+  height: 0.8em;
+  vertical-align: middle;
+}
+
+.banner-comet.flip .icon {
+  transform: scaleX(-1);
+}
+
+#view-mode-btn .icon,
+#restore-ui-btn .icon {
+  width: 1.15em;
+  height: 1.15em;
+}
+
 /* ===== レスポンシブ対応（基本の指定より後ろに置く） ===== */
 
 /* スマホ縦・タブレット縦: 夜空を上、パネルを下に */
@@ -1283,7 +1364,7 @@ input:checked + .slider:before {
   }
 
   .toast {
-    top: calc(max(10px, env(safe-area-inset-top)) + 56px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 112px);
     width: max-content;
     max-width: calc(100% - 24px);
     text-align: center;
