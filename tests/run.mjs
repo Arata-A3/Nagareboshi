@@ -101,7 +101,7 @@ test('流れ星の動きが画面のリフレッシュレートに左右され�
   const r = await evaluate(`
     function run(fps) {
       const s = new ShootingStar();
-      s.x = 100; s.y = 100; s.vx = 3; s.vy = 1;
+      s.x = 100; s.y = 100; s.vx = 3; s.vy = 1; s.tailLength = 15; // レア度で尾の長さが変わるので固定する
       const dt = 1000 / fps;
       for (let i = 0; i < fps; i++) { gameClock += dt; s.update(dt / FRAME_MS); }
       return { x: s.x, tail: Math.hypot(s.tail[s.tail.length - 1].x - s.tail[0].x, s.tail[s.tail.length - 1].y - s.tail[0].y) };
@@ -310,6 +310,24 @@ test('マニフェスト・アイコン・サービスワーカーがそろっ�
     return { same: m.description === desc && og === desc, title: document.title, name: m.name, maskable: m.icons.some(i => i.purpose === 'maskable'), missing, sw: !!reg.active };`);
   assert(r.same && r.title === r.name && r.maskable && r.sw, JSON.stringify(r));
   assert(r.missing.length === 0, '見つからない: ' + r.missing.join(', '));
+});
+
+test('画面に出る文字が、同梱の日本語フォントにすべて入っている', async () => {
+  const have = new Set(readFileSync(join(ROOT, 'fonts', 'NotoSansJP-subset.txt'), 'utf8'));
+  const used = new Set(['index.html', 'app.js', 'version.json'].map(f => readFileSync(join(ROOT, f), 'utf8')).join(''));
+  const missing = [...used].filter(c => c.codePointAt(0) >= 0x80 && !have.has(c));
+  assert(missing.length === 0, `フォントに無い文字: ${missing.join('')}（python tools/subset_font.py で作り直す）`);
+});
+
+test('同梱のフォントが読み込まれて使われる', async () => {
+  await open();
+  const r = await evaluate(`
+    await document.fonts.ready;
+    await Promise.all([document.fonts.load("16px 'Nagareboshi JP'", "星屑"), document.fonts.load("16px Outfit", "123")]);
+    const loaded = [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/["']/g, ''));
+    return { loaded, body: getComputedStyle(document.body).fontFamily };`);
+  assert(r.loaded.includes('Nagareboshi JP') && r.loaded.includes('Outfit'), JSON.stringify(r));
+  assert(r.body.indexOf('Nagareboshi JP') < r.body.indexOf('Hiragino'), JSON.stringify(r));
 });
 
 // --- 実行 ---

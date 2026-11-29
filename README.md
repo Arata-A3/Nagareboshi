@@ -22,6 +22,7 @@
 - セーブはブラウザの localStorage（キー `nagareboshi_idle_save`）に、10 秒ごとと画面を閉じるときに保存します。
 - 版と変更の記録は `version.json` にまとめています。版を上げるときは `app.js` の `APP_VERSION` と、`index.html` の `?v=` もそろえます。
 - ホーム画面に追加して使えます（`manifest.webmanifest`・`sw.js`）。
+- 日本語フォントは、ゲームで使う文字だけを入れています。画面の文字を変えたら `python tools/subset_font.py` で作り直します（要 `pip install fonttools brotli`）。足りない文字があるとテストが知らせます。
 
 ## テスト
 
@@ -33,4 +34,5 @@ node tests/run.mjs
 
 ## ライセンス
 
-- フォント Outfit（`fonts/Outfit-latin.woff2`）: SIL Open Font License 1.1（`fonts/OFL.txt`）
+- フォント Outfit（`fonts/Outfit-latin.woff2`）: SIL Open Font License 1.1（`fonts/OFL-Outfit.txt`）
+- フォント Noto Sans JP（`fonts/NotoSansJP-subset.woff2`、ゲームで使う文字だけを抜き出したもの）: SIL Open Font License 1.1（`fonts/OFL-NotoSansJP.txt`）

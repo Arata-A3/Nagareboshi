@@ -4,7 +4,7 @@
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.12";
+const APP_VERSION = "1.13";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
@@ -911,7 +911,7 @@ class FloatingText {
   draw() {
     ctx.save();
     ctx.globalAlpha = this.alpha;
-    ctx.font = "bold 16px 'Outfit', sans-serif";
+    ctx.font = "bold 16px 'Outfit', 'Nagareboshi JP', sans-serif";
     ctx.fillStyle = this.color;
     ctx.shadowBlur = 4;
     ctx.shadowColor = "rgba(0,0,0,0.5)";
