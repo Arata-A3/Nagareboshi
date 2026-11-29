@@ -111,16 +111,18 @@ test('流れ星の動きが画面のリフレッシュレートに左右され�
   assert(Math.abs(r.a.tail - r.b.tail) < 8, JSON.stringify(r));
 });
 
-test('長く止まっていたフレームの分は星屑が入らない', async () => {
+test('別のタブや最小化で止まっていた分は、自動収集の分だけまとめて入る', async () => {
   await open();
   const r = await evaluate(`
     state.equip.orbit = 100; state.stardust = 0;
-    lastTime = 0; gameLoop(1000); gameLoop(61000);
-    const afterGap = state.stardust;
-    gameLoop(61100);
-    return { afterGap, afterStep: state.stardust };`);
-  assert(r.afterGap === 0, JSON.stringify(r));
-  assert(r.afterStep > 0, JSON.stringify(r));
+    lastTime = 0; gameLoop(1000);
+    const sps = getSPS();
+    const clock0 = gameClock;
+    gameLoop(61000); // 60 秒止まっていた
+    return { sps, afterGap: state.stardust, clockMoved: gameClock - clock0 };`);
+  // 60 秒分の自動収集だけが入り、ゲームの中の時計（流れ星など）は進まない
+  assert(r.afterGap === Math.floor(r.sps * 60), JSON.stringify(r));
+  assert(r.clockMoved === 0, JSON.stringify(r));
 });
 
 test('壊れたセーブでも起動し、壊れたデータを退避する', async () => {
