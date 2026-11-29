@@ -147,6 +147,49 @@ test('タップ（pointerdown）で流れ星を捕まえられる', async () => 
   assert(r.gained > 0 && r.dead, JSON.stringify(r));
 });
 
+test('夜空を押すと、ほかの要素にさえぎられず夜空（canvas）に届く', async () => {
+  for (const [w, h, mobile] of [[1366, 768, false], [390, 844, true], [667, 375, true]]) {
+    await open({ width: w, height: h, mobile });
+    const r = await evaluate(`
+      updateSkyTarget();
+      const pts = [[skyTarget.x + skyTarget.w * 0.3, skyTarget.y + skyTarget.h * 0.4], [skyTarget.x + skyTarget.w * 0.6, skyTarget.y + skyTarget.h * 0.2], [skyTarget.x + skyTarget.w * 0.5, skyTarget.y + skyTarget.h * 0.7]];
+      return pts.map(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? (el.id || el.className || el.tagName) : null; });`);
+    assert(r.every(t => t === 'space-canvas'), `${w}x${h}: ${JSON.stringify(r)}`);
+  }
+});
+
+for (const [label, dx] of [['頭', 0], ['少し後ろの尾', -70]]) {
+  test(`本物のクリックで、流れ星の${label}を押すと捕まえられる`, async () => {
+    await open();
+    await evaluate(`
+      shootingStars.length = 0;
+      const s = new ShootingStar(); s.rarity = 'common'; s.x = 400; s.y = 300; s.vx = 0; s.vy = 0;
+      // 右へ動いてきたことにする（100ms 前に 70px 左にいた）
+      s.tail = [{ x: 330, y: 300, t: gameClock - 100 }, { x: 365, y: 300, t: gameClock - 50 }];
+      s.update = () => {};
+      shootingStars.push(s);
+      window.__s = s; window.__before = state.stardust;`);
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await send('Input.dispatchMouseEvent', { type, x: 400 + dx, y: 300, button: 'left', clickCount: 1 });
+    }
+    const r = await evaluate(`return { dead: __s.dead, gained: state.stardust - __before };`);
+    assert(r.dead && r.gained > 0, JSON.stringify(r));
+  });
+}
+
+test('流れ星から離れた所を押しても捕まえない', async () => {
+  await open();
+  await evaluate(`
+    shootingStars.length = 0;
+    const s = new ShootingStar(); s.x = 400; s.y = 300; s.vx = 0; s.vy = 0; s.update = () => {};
+    s.tail = [{ x: 330, y: 300, t: gameClock - 100 }];
+    shootingStars.push(s); window.__s = s;`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await send('Input.dispatchMouseEvent', { type, x: 400, y: 420, button: 'left', clickCount: 1 });
+  }
+  assert(await evaluate(`return __s.dead;`) === false, '離れた所で捕まえてしまった');
+});
+
 test('パネルの上のタップでは流れ星を捕まえない', async () => {
   await open();
   const r = await evaluate(`

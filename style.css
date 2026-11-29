@@ -888,6 +888,12 @@ input:checked + .slider:before {
   pointer-events: auto;
 }
 
+/* 閉じているダイアログは、クリックを通す（.interactive の !important より強く指定する。
+   これが無いと、透明な背景が画面全体を覆って夜空を押せなくなる） */
+.modal-overlay.interactive:not(.show) {
+  pointer-events: none !important;
+}
+
 .modal {
   width: 100%;
   max-width: 380px;
