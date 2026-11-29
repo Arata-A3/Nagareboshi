@@ -4,7 +4,7 @@
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.13";
+const APP_VERSION = "1.14";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
@@ -623,6 +623,7 @@ const ICON_PATHS = {
   warning: '<path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
   question: '<circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.7-2.8 2.7"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
   sparkle: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v4M8.5 21h7M9.5 18h5"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
@@ -1811,7 +1812,8 @@ function updateUpgradeCard(refs, levelText, effectText, purchase, isMax = false)
   setText(refs.effect, effectText);
   const costName = refs.currency === "shard" ? "必要破片" : "必要星屑";
   setText(refs.costLabel, purchase.count > 1 ? `${costName} ×${purchase.count}` : costName);
-  setText(refs.cost, isMax ? "MAX" : formatNumber(purchase.cost));
+  if (isMax) setHTML(refs.cost, `${icon("check")}MAX`);
+  else setText(refs.cost, formatNumber(purchase.cost));
 }
 
 // 技術強化リストの更新
@@ -1874,7 +1876,7 @@ function renderConstellationList() {
         <div class="const-name"></div>
         <div class="const-bonus"></div>
         <div class="const-progress"><div class="const-progress-fill"></div></div>
-        <button class="const-btn interactive"></button>
+        <div class="const-btn"></div>
       `;
       container.appendChild(card);
       constCards[id] = {
@@ -1931,7 +1933,7 @@ function renderConstellationList() {
 
     card.classList.toggle("active-const", isUnlocked);
     card.classList.toggle("cant-afford", !isUnlocked && !canAfford);
-    setHTML(btn, isUnlocked ? "復元完了" : `復元: ${formatNumber(info.cost)} ${costCoin}`);
+    setHTML(btn, isUnlocked ? `${window.icon("check")}復元済み` : `復元: ${formatNumber(info.cost)} ${costCoin}`);
   });
 }
 

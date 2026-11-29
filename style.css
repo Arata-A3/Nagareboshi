@@ -402,8 +402,25 @@ header {
   display: none;
 }
 
+/* MAX は値段に見えないよう、チェックの印と文字だけの小さな表示にする */
 .upgrade-cost-btn.maxed .cost-val {
-  color: #ffd700;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #facc15;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.upgrade-cost-btn.maxed .cost-val .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* 文字の setText と setHTML を行き来しても、値段の文字は普通の大きさに戻る */
+.upgrade-cost-btn:not(.maxed) .cost-val .icon {
+  display: none;
 }
 
 .upgrade-icon {
@@ -588,11 +605,29 @@ header {
   border-color: var(--accent-color);
 }
 
-.constellation-card.active-const .const-btn {
-  background: #22c55e;
-  border-color: #22c55e;
-  color: white;
+/* 復元済み: ボタンの形をやめ、チェックの印と文字だけにする。カードも押せる見た目にしない */
+.constellation-card.active-const {
   cursor: default;
+}
+
+.constellation-card.active-const:hover {
+  transform: none;
+  background: rgba(127, 90, 240, 0.05);
+  border-color: var(--accent-color);
+}
+
+.constellation-card.active-const .const-btn,
+.constellation-card.active-const:hover .const-btn {
+  background: none;
+  border-color: transparent;
+  color: #4ade80;
+  cursor: default;
+}
+
+.const-btn .icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: middle;
 }
 
 .constellation-card.cant-afford .const-btn {
