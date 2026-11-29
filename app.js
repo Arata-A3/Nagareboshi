@@ -1053,11 +1053,23 @@ class ShootingStar {
     ctx.restore();
   }
 
-  // クリック判定
-  // extra: 指で触るときは少し広く取る
+  // 押した位置までの距離。頭だけでなく、少し前（TAIL_HIT_MS ミリ秒前）までに通った尾の上も当たりにする
+  // （速く動く星は、押した瞬間には頭が先へ進んでいて、尾の上を押しがちなため）
+  distanceTo(cx, cy) {
+    let bx = this.x, by = this.y;
+    for (const p of this.tail) {
+      if (gameClock - p.t <= TAIL_HIT_MS) { bx = p.x; by = p.y; break; }
+    }
+    // 線分（尾の一部〜頭）と点の距離
+    const dx = this.x - bx, dy = this.y - by;
+    const len2 = dx * dx + dy * dy;
+    const k = len2 > 0 ? Math.max(0, Math.min(1, ((cx - bx) * dx + (cy - by) * dy) / len2)) : 1;
+    return Math.hypot(bx + dx * k - cx, by + dy * k - cy);
+  }
+
+  // クリック判定（extra: 指で触るときは少し広く取る）
   checkClick(cx, cy, extra = 0) {
-    const dist = Math.hypot(this.x - cx, this.y - cy);
-    return dist <= this.clickRadius + extra;
+    return this.distanceTo(cx, cy) <= this.clickRadius + extra;
   }
 }
 
@@ -1186,6 +1198,8 @@ function harvestStar(star, x, y, byDrone = false) {
 
 // 指で触るときに当たり判定を広げる量（ピクセル）
 const TOUCH_EXTRA_RADIUS = 14;
+// 流れ星の尾のうち、何ミリ秒前までに通った所を押しても捕まえられるか
+const TAIL_HIT_MS = 300;
 
 // 画面全体のクリック/タップ検知
 // click ではなく pointerdown で受ける（タップの反応が遅れず、動いている星に当てやすい）
@@ -1200,13 +1214,18 @@ window.addEventListener("pointerdown", (e) => {
 
   // 画面上の流れ星を走査してクリック判定
   let hit = false;
-  for (let i = shootingStars.length - 1; i >= 0; i--) {
-    const star = shootingStars[i];
-    if (star.checkClick(cx, cy, e.pointerType === "touch" ? TOUCH_EXTRA_RADIUS : 0)) {
-      harvestStar(star, cx, cy);
-      hit = true;
-      break; // 1回で1つの流れ星だけを捕獲
-    }
+  // 当たった星のうち、押した位置にいちばん近いものを 1 つだけ捕まえる
+  const extra = e.pointerType === "touch" ? TOUCH_EXTRA_RADIUS : 0;
+  let best = null;
+  let bestDist = Infinity;
+  shootingStars.forEach(star => {
+    if (star.dead || !star.checkClick(cx, cy, extra)) return;
+    const d = star.distanceTo(cx, cy);
+    if (d < bestDist) { best = star; bestDist = d; }
+  });
+  if (best) {
+    harvestStar(best, cx, cy);
+    hit = true;
   }
 
   // 空をクリックしたときの小さなエフェクト
