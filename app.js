@@ -4,7 +4,7 @@
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.14";
+const APP_VERSION = "1.15";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
@@ -2081,6 +2081,11 @@ function gameLoop(timestamp) {
   if (!lastTime) lastTime = timestamp;
   let deltaTime = timestamp - lastTime;
   lastTime = timestamp;
+  if (deltaTime > MAX_FRAME_GAP) {
+    // 別のタブや最小化で止まっていた間は、自動収集の分だけをまとめて足す（流れ星や時計は進めない）
+    const away = Math.floor((getSPS() * deltaTime) / 1000);
+    if (away > 0) { addStardust(away); uiDirty = true; }
+  }
   if (deltaTime < 0 || deltaTime > MAX_FRAME_GAP) deltaTime = 0;
   gameClock += deltaTime;
   state.stats.playTime += deltaTime;
