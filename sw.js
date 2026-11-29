@@ -1,7 +1,7 @@
 // 星屑の観測者のサービスワーカー
 // ネットワーク優先（更新がすぐ届くように）。つながらないときだけ保存しておいた分を使う。
 // 保存するファイルの一覧や保存の仕方を変えたら CACHE の番号を上げる。
-const CACHE = 'nagareboshi-v1';
+const CACHE = 'nagareboshi-v2';
 const FILES = [
   './',
   'index.html',
@@ -11,7 +11,8 @@ const FILES = [
   'manifest.webmanifest',
   'icon.svg',
   'icon-192.png',
-  'fonts/Outfit-latin.woff2'
+  'fonts/Outfit-latin.woff2',
+  'fonts/NotoSansJP-subset.woff2'
 ];
 
 self.addEventListener('install', (e) => {
