@@ -330,6 +330,20 @@ test('同梱のフォントが読み込まれて使われる', async () => {
   assert(r.body.indexOf('Nagareboshi JP') < r.body.indexOf('Hiragino'), JSON.stringify(r));
 });
 
+test('復元した星座と MAX の強化は、押せるボタンの見た目にならない', async () => {
+  await open({ save: JSON.stringify({ stardust: 1e9, constellations: { ursamajor: true }, tech: { forecast: 15 } }) });
+  const r = await evaluate(`
+    const c = constCards.ursamajor, t = techCards.forecast;
+    const cbtn = getComputedStyle(c.btn);
+    return {
+      constTag: c.btn.tagName, constCursor: getComputedStyle(c.card).cursor, constBg: cbtn.backgroundColor, constText: c.btn.textContent.trim(),
+      maxCursor: getComputedStyle(t.card).cursor, maxText: t.cost.textContent.trim(), maxLabel: getComputedStyle(t.costLabel).display,
+      openCursor: getComputedStyle(constCards.orion.card).cursor };`);
+  assert(r.constTag !== 'BUTTON' && r.constCursor === 'default' && r.constBg === 'rgba(0, 0, 0, 0)' && r.constText === '復元済み', JSON.stringify(r));
+  assert(r.maxCursor === 'default' && r.maxText === 'MAX' && r.maxLabel === 'none', JSON.stringify(r));
+  assert(r.openCursor === 'pointer', '未復元の星座まで押せない見た目になった');
+});
+
 // --- 実行 ---
 const SAVE_VERSION_EXPECTED = Number((readFileSync(join(ROOT, 'app.js'), 'utf8').match(/const SAVE_VERSION = (\d+)/) || [])[1]);
 let failed = 0;
