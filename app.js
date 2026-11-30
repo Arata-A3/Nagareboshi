@@ -4,7 +4,7 @@
  */
 
 // 画面に出す版（version.json・index.html の ?v= とそろえる）
-const APP_VERSION = "1.15";
+const APP_VERSION = "1.16";
 
 // --- 1. ゲームの初期データ定義 ---
 const SAVE_KEY = "nagareboshi_idle_save";
@@ -20,6 +20,7 @@ const INITIAL_STATE = {
   showerCountdown: -1, // 次の流星群まで（-1 は未設定）
   showerRemaining: 0,  // 開催中の残り
   soundEnabled: true,
+  notation: "sci", // 数の表記: "sci"（科学的表記 1.23e15）/ "suffix"（単位 1.23Qa）
 
   // 技術強化のレベル
   tech: {
@@ -1123,24 +1124,32 @@ function getSPS() {
   return totalSPS * getSPSMultiplier();
 }
 
-// 数値のフォーマット化 (例: 1,234.5, 大きくなったら 12.3K, 1.45Mなど)
+// 数値のフォーマット化
+// 1000 未満はそのまま（端数は小数 1 桁）。1000 以上は設定に合わせて
+// 科学的表記（1.23e15）か単位（1.23Qa）。単位が足りなくなったら科学的表記にする
+const NUMBER_SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi"];
+
+function formatSci(num) {
+  return num.toExponential(2).replace("e+", "e");
+}
+
 function formatNumber(num) {
   if (num === 0) return "0";
+  if (!Number.isFinite(num)) return String(num);
   if (num < 1000) {
     // 設備が0.1などの端数を持つので、適宜小数を残す
-    return num % 1 === 0 ? num.toString() : num.toFixed(1);
+    if (num % 1 === 0) return num.toString();
+    const t = num.toFixed(1);
+    if (Number(t) < 1000) return t;
   }
+  if (typeof state === "undefined" || state.notation !== "suffix") return formatSci(num);
 
-  const suffixes = ["", "K", "M", "B", "T", "Qa", "Qi"];
-  const i = Math.floor(Math.log10(num) / 3);
-
-  if (i >= suffixes.length) {
-    return num.toExponential(2);
-  }
-
-  const formatted = (num / Math.pow(10, i * 3)).toFixed(2);
-  // 末尾の.00などを取り除く
-  return parseFloat(formatted) + suffixes[i];
+  let i = Math.floor(Math.log10(num) / 3);
+  let value = Number((num / Math.pow(10, i * 3)).toFixed(2));
+  // 999,999 が「1000K」にならないよう、繰り上がったら次の単位にする
+  if (value >= 1000) { i += 1; value = Number((num / Math.pow(10, i * 3)).toFixed(2)); }
+  if (i >= NUMBER_SUFFIXES.length) return formatSci(num);
+  return value + NUMBER_SUFFIXES[i];
 }
 
 // --- 6. イベント処理とクリックハンドリング ---
@@ -1718,6 +1727,23 @@ soundToggle.addEventListener("change", (e) => {
   saveGame();
 });
 
+// 数の表記の切り替え
+const notationButtons = document.querySelectorAll("[data-notation]");
+notationButtons.forEach(btn => btn.addEventListener("click", () => {
+  if (state.notation === btn.dataset.notation) return;
+  state.notation = btn.dataset.notation;
+  saveGame();
+  updateUI();
+}));
+
+function syncNotationButtons() {
+  notationButtons.forEach(btn => {
+    const on = btn.dataset.notation === state.notation;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
 // データ初期化
 const resetBtn = document.getElementById("reset-game-btn");
 resetBtn.addEventListener("click", async () => {
@@ -2030,7 +2056,7 @@ function updateUI() {
 
   // 破片ボーナス表示 (+10% / 累計獲得1破片)
   const shardBonusPct = Math.round(state.totalShardsEarned * SHARD_BONUS_PER_SHARD * 100);
-  document.getElementById("shard-bonus").innerText = `ボーナス +${shardBonusPct}%`;
+  document.getElementById("shard-bonus").innerText = `ボーナス +${formatNumber(shardBonusPct)}%`;
   setText(document.getElementById("prestige-shard-effect"), `生産力 +${Math.round(SHARD_BONUS_PER_SHARD * 100)}%`);
 
   // プレステージ関連の数値更新
@@ -2049,6 +2075,7 @@ function updateUI() {
   }
 
   soundToggle.checked = state.soundEnabled;
+  syncNotationButtons();
 
   // タブごとのレンダリング
   renderTechList();
@@ -2279,6 +2306,7 @@ function sanitizeState() {
   ACHIEVEMENTS.forEach(a => { if (state.achievements[a.id] === true) achieved[a.id] = true; });
   state.achievements = achieved;
   state.soundEnabled = state.soundEnabled !== false;
+  state.notation = state.notation === "suffix" ? "suffix" : "sci";
   state.saveVersion = SAVE_VERSION;
 }
 
