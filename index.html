@@ -19,7 +19,7 @@
   <meta property="og:image:height" content="512">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=1.15">
+  <link rel="stylesheet" href="style.css?v=1.16">
 </head>
 <body>
   <!-- 背景天体キャンバス -->
@@ -172,6 +172,14 @@
             </div>
 
             <div class="settings-row">
+              <span class="settings-label">数の表記</span>
+              <div class="segmented" role="group" aria-label="数の表記">
+                <button type="button" class="seg-btn" data-notation="sci" aria-pressed="true">科学的表記<span class="seg-sample">1.23e15</span></button>
+                <button type="button" class="seg-btn" data-notation="suffix" aria-pressed="false">単位<span class="seg-sample">1.23Qa</span></button>
+              </div>
+            </div>
+
+            <div class="settings-row">
               <span class="settings-label">観測データを消去</span>
               <button id="reset-game-btn" class="danger-btn" type="button">データ初期化</button>
             </div>
@@ -195,7 +203,7 @@
   </div>
 
   <!-- 版の表示（押すと変更の記録） -->
-  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.15</button>
+  <button id="version-btn" class="version-btn interactive" type="button" aria-label="変更の記録を見る">v1.16</button>
 
   <!-- 変更の記録 -->
   <div id="changelog-modal" class="modal-overlay interactive" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
@@ -232,6 +240,6 @@
   </div>
 
   <!-- ゲームスクリプト -->
-  <script src="app.js?v=1.15"></script>
+  <script src="app.js?v=1.16"></script>
 </body>
 </html>

@@ -346,6 +346,49 @@ test('復元した星座と MAX の強化は、押せるボタンの見た目に
   assert(r.openCursor === 'pointer', '未復元の星座まで押せない見た目になった');
 });
 
+test('数の表記: 既定は科学的表記、設定で単位に切り替えられ、保存される', async () => {
+  await open();
+  const a = await evaluate(`return { n: state.notation, v: [0, 12, 999.9, 1000, 123456, 999999, 1.234e15].map(formatNumber), active: document.querySelector('.seg-btn.active').dataset.notation };`);
+  assert(a.n === 'sci' && a.active === 'sci', JSON.stringify(a));
+  assert(JSON.stringify(a.v) === JSON.stringify(['0', '12', '999.9', '1.00e3', '1.23e5', '1.00e6', '1.23e15']), JSON.stringify(a.v));
+  const b = await evaluate(`
+    document.querySelector('[data-notation="suffix"]').click();
+    state.stardust = 1.5e15; updateUI();
+    return { v: [1000, 123456, 999999, 1.234e15, 1.234e22].map(formatNumber), top: document.getElementById('stardust-val').textContent };`);
+  assert(JSON.stringify(b.v) === JSON.stringify(['1K', '123.46K', '1M', '1.23Qa', '1.23e22']), JSON.stringify(b.v));
+  assert(b.top === '1.5Qa', b.top);
+  await send('Page.reload'); await sleep(900);
+  const c = await evaluate(`return { n: state.notation, active: document.querySelector('.seg-btn.active').dataset.notation };`);
+  assert(c.n === 'suffix' && c.active === 'suffix', JSON.stringify(c));
+});
+
+for (const [w, h, mobile] of [[1366, 768, false], [390, 844, true], [360, 640, true], [667, 375, true]]) {
+  test(`${w}x${h}: 数の桁や表記が変わっても、上の枠の大きさと位置が変わらない`, async () => {
+    await open({ width: w, height: h, mobile });
+    const r = await evaluate(`
+      await document.fonts.ready;
+      const boxes = () => [...document.querySelectorAll('header .resource-group, #view-mode-btn')].filter(e => e.offsetParent).map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width), Math.round(b.height)].join(','); }).join(' | ');
+      const seen = new Set();
+      let maxRight = 0;
+      for (const notation of ['sci', 'suffix']) {
+        state.notation = notation;
+        for (const v of [0, 7, 999.9, 12345, 999999, 1.23e15, 999.99e15, 9.99e20, 8.88e99, 9.99e307]) {
+          state.stardust = v; state.shards = v; state.totalShardsEarned = v;
+          getSPS = () => v; // 毎秒の表示も同じ値にする
+          updateUI();
+          seen.add(boxes());
+          maxRight = Math.max(maxRight, document.querySelector('header').scrollWidth);
+        }
+      }
+      startMeteorShower(); // 流星群のバッジが出ていても、はみ出さない
+      const badge = document.getElementById('meteor-badge').getBoundingClientRect();
+      maxRight = Math.max(maxRight, document.querySelector('header').scrollWidth, Math.ceil(badge.right));
+      return { seen: [...seen], maxRight, w: innerWidth, scrollW: document.documentElement.scrollWidth };`);
+    assert(r.seen.length === 1, '枠が動く: ' + r.seen.join('  /  '));
+    assert(r.scrollW <= r.w && r.maxRight <= r.w, '横にはみ出す ' + JSON.stringify(r));
+  });
+}
+
 // --- 実行 ---
 const SAVE_VERSION_EXPECTED = Number((readFileSync(join(ROOT, 'app.js'), 'utf8').match(/const SAVE_VERSION = (\d+)/) || [])[1]);
 let failed = 0;

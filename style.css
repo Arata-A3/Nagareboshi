@@ -53,6 +53,8 @@
 
 body {
   font-family: var(--font-main);
+  /* 数字の幅をそろえ、桁や値が変わっても文字や枠が揺れないようにする */
+  font-variant-numeric: tabular-nums;
   background: var(--bg-color);
   background-image: var(--bg-gradient);
   color: var(--text-primary);
@@ -146,15 +148,26 @@ header {
   flex-direction: column;
 }
 
+/* 数字の欄は、いちばん長い表示（9.99e308・999.99Qa・毎秒 +999.99Qa など）が
+   入る幅（測ると数字は 4.9em、下の行は「ボーナス +8.88e100%」で 9.8em）を先に取っておき、桁が増えても枠の大きさが変わらないようにする */
 .resource-value {
   font-size: 1.4rem;
   font-weight: 800;
   letter-spacing: 0.5px;
+  min-width: 5em;
+  white-space: nowrap;
 }
 
 .resource-sub {
   font-size: 0.75rem;
   color: var(--text-secondary);
+  min-width: 10em;
+  white-space: nowrap;
+}
+
+/* 流星群のバッジの「残り 30秒」は短いので、それに合う幅だけ取る */
+.meteor-badge .resource-sub {
+  min-width: 4.6em;
 }
 
 /* 観測モード切り替えボタン */
@@ -818,6 +831,50 @@ input:checked + .slider {
 
 input:checked + .slider:before {
   transform: translateX(24px);
+}
+
+/* 2 択の切り替え（数の表記） */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: var(--transition-smooth);
+}
+
+.seg-btn + .seg-btn {
+  border-left: 1px solid var(--panel-border);
+}
+
+.seg-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.seg-btn.active {
+  background: var(--accent-color);
+  color: #fff;
+  font-weight: 600;
+}
+
+.seg-sample {
+  font-size: 0.68rem;
+  opacity: 0.8;
 }
 
 /* ヘルプ・ショートカット */
